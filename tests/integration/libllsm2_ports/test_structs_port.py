@@ -1,3 +1,5 @@
+"""Tests: test structs port."""
+
 from __future__ import annotations
 
 import math
@@ -9,6 +11,7 @@ from ._shared import approx, ffi, lib
 
 
 def test_structs_python_api() -> None:
+    """Test structs python api."""
     f0 = np.array([120.0, 121.0, 122.0], dtype=np.float32)
     ampl = np.array([[1.0, 0.5, 0.2], [1.1, 0.4, 0.1], [0.9, 0.6, 0.3]], dtype=np.float32)
     phse = np.array([[1.0, -0.5, 2.5], [1.2, -0.4, 2.4], [0.9, -0.6, 2.6]], dtype=np.float32)
@@ -30,6 +33,7 @@ def test_structs_python_api() -> None:
 
 
 def test_structs_raw_api() -> None:
+    """Test structs raw api."""
     h1 = lib.llsm_create_hmframe(3)
     assert h1 != ffi.NULL
     h1.ampl[0], h1.phse[0] = 1.0, 1.0
@@ -68,39 +72,47 @@ def test_structs_raw_api() -> None:
     assert c1 != ffi.NULL
     p0 = lib.llsm_create_fp(5.0)
     p1 = lib.llsm_create_fp(10.0)
-    m.raw.container_attach(c1, 0, ffi.cast("void*", p0), ffi.cast("llsm_fdestructor", lib.llsm_delete_fp), ffi.cast("llsm_fcopy", lib.llsm_copy_fp))
-    m.raw.container_attach(c1, 1, ffi.cast("void*", p1), ffi.NULL, ffi.cast("llsm_fcopy", lib.llsm_copy_fp))
+    m.raw.container_attach(
+        c1,
+        0,
+        ffi.cast('void*', p0),
+        ffi.cast('llsm_fdestructor', lib.llsm_delete_fp),
+        ffi.cast('llsm_fcopy', lib.llsm_copy_fp),
+    )
+    m.raw.container_attach(
+        c1, 1, ffi.cast('void*', p1), ffi.NULL, ffi.cast('llsm_fcopy', lib.llsm_copy_fp)
+    )
     c2 = lib.llsm_copy_container(c1)
     assert c2 != ffi.NULL
-    v0 = ffi.cast("FP_TYPE*", lib.llsm_container_get(c2, 0))
-    v1 = ffi.cast("FP_TYPE*", lib.llsm_container_get(c2, 1))
+    v0 = ffi.cast('FP_TYPE*', lib.llsm_container_get(c2, 0))
+    v1 = ffi.cast('FP_TYPE*', lib.llsm_container_get(c2, 1))
     assert approx(float(v0[0]), 5.0)
     assert approx(float(v1[0]), 10.0)
     lib.llsm_container_remove(c1, 0)
     assert c1.members[0] == ffi.NULL
-    lib.llsm_delete_fp(ffi.cast("FP_TYPE*", c1.members[1]))
-    lib.llsm_delete_fp(ffi.cast("FP_TYPE*", c2.members[1]))
+    lib.llsm_delete_fp(ffi.cast('FP_TYPE*', c1.members[1]))
+    lib.llsm_delete_fp(ffi.cast('FP_TYPE*', c2.members[1]))
     lib.llsm_delete_container(c1)
     lib.llsm_delete_container(c2)
 
     opt = lib.llsm_create_aoptions()
     conf = lib.llsm_aoptions_toconf(opt, 22050.0)
     assert conf != ffi.NULL
-    nfrm_ptr = ffi.cast("int*", lib.llsm_container_get(conf, m.raw.LLSM_CONF_NFRM))
+    nfrm_ptr = ffi.cast('int*', lib.llsm_container_get(conf, m.raw.LLSM_CONF_NFRM))
     nfrm_ptr[0] = 40
-    npsd = int(ffi.cast("int*", lib.llsm_container_get(conf, m.raw.LLSM_CONF_NPSD))[0])
+    npsd = int(ffi.cast('int*', lib.llsm_container_get(conf, m.raw.LLSM_CONF_NPSD))[0])
     chunk1 = lib.llsm_create_chunk(conf, 1)
     assert chunk1 != ffi.NULL
     for frame_idx in range(40):
         frame = chunk1.frames[frame_idx]
-        nm = ffi.cast("llsm_nmframe*", lib.llsm_container_get(frame, m.raw.LLSM_FRAME_NM))
+        nm = ffi.cast('llsm_nmframe*', lib.llsm_container_get(frame, m.raw.LLSM_FRAME_NM))
         for j in range(npsd):
             nm.psd[j] = math.sin(j * 0.1)
     chunk2 = lib.llsm_copy_chunk(chunk1)
     assert chunk2 != ffi.NULL
     for frame_idx in range(40):
         frame = chunk2.frames[frame_idx]
-        nm = ffi.cast("llsm_nmframe*", lib.llsm_container_get(frame, m.raw.LLSM_FRAME_NM))
+        nm = ffi.cast('llsm_nmframe*', lib.llsm_container_get(frame, m.raw.LLSM_FRAME_NM))
         for j in range(npsd):
             assert approx(float(nm.psd[j]), math.sin(j * 0.1), eps=1e-5)
     lib.llsm_delete_chunk(chunk1)

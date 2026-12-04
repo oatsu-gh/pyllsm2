@@ -1,3 +1,5 @@
+"""Tests: test numpy ops."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -7,6 +9,7 @@ from tests._sample_data import sample_layer0_arrays, sample_layer1_arrays
 
 
 def test_numpy_functions_work_on_layer0_arrays() -> None:
+    """Test numpy functions work on layer0 arrays."""
     f0, ampl, phse, nhar = sample_layer0_arrays()
     layer0 = m.Layer0Features.from_arrays(f0, ampl, phse, nhar=nhar, fs=16000)
 
@@ -21,6 +24,7 @@ def test_numpy_functions_work_on_layer0_arrays() -> None:
 
 
 def test_numpy_functions_work_on_layer1_arrays() -> None:
+    """Test numpy functions work on layer1 arrays."""
     f0, rd, vtmagn, vsphse, lengths = sample_layer1_arrays()
     layer1 = m.Layer1Features.from_arrays(f0, rd, vtmagn, vsphse, fs=16000, vsphse_lengths=lengths)
 
@@ -34,10 +38,13 @@ def test_numpy_functions_work_on_layer1_arrays() -> None:
 
 
 def test_numpy_stacking_and_masking_match_valid_lengths() -> None:
+    """Test numpy stacking and masking match valid lengths."""
     f0, rd, vtmagn, vsphse, lengths = sample_layer1_arrays()
     layer1 = m.Layer1Features.from_arrays(f0, rd, vtmagn, vsphse, fs=16000, vsphse_lengths=lengths)
 
-    valid_mask = np.arange(layer1.vsphse.shape[1], dtype=np.int32)[None, :] < layer1.vsphse_lengths[:, None]
+    valid_mask = (
+        np.arange(layer1.vsphse.shape[1], dtype=np.int32)[None, :] < layer1.vsphse_lengths[:, None]
+    )
     stacked = np.stack([layer1.f0, layer1.rd], axis=1)
     phase_energy = np.sum(np.square(layer1.vsphse[valid_mask]), dtype=np.float32)
 

@@ -7,7 +7,7 @@ name = "pyllsm2"
 version = "0.2.0"
 description = "Python bindings for libllsm2 (import name: pyllsm2)"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.12"
 license = { text = "GPL-3.0-or-later" }
 authors = [{ name = "pyllsm2 wrapper contributors" }]
 dependencies = ["numpy>=1.24", "cffi>=1.15"]

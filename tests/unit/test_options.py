@@ -1,3 +1,5 @@
+"""Tests: test options."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -6,6 +8,7 @@ import pytest
 
 
 def test_analysis_options_support_init_kwargs_and_chanfreq_view() -> None:
+    """Test analysis options support init kwargs and chanfreq view."""
     opt = m.AnalysisOptions(thop=0.01, maxnhar=48, chanfreq=[1200.0, 3600.0], hm_method=1)
 
     assert opt.thop == pytest.approx(0.01)
@@ -19,11 +22,14 @@ def test_analysis_options_support_init_kwargs_and_chanfreq_view() -> None:
 
 
 def test_analysis_options_resize_nchannel_and_copy_chanfreq() -> None:
+    """Test analysis options resize nchannel and copy chanfreq."""
     opt = m.AnalysisOptions(chanfreq=[1000.0, 3000.0, 6000.0])
     opt.nchannel = 5
 
     assert opt.nchannel == 5
-    np.testing.assert_allclose(opt.chanfreq[:3], np.array([1000.0, 3000.0, 6000.0], dtype=np.float32))
+    np.testing.assert_allclose(
+        opt.chanfreq[:3], np.array([1000.0, 3000.0, 6000.0], dtype=np.float32)
+    )
     np.testing.assert_allclose(opt.chanfreq[3:], np.array([6000.0], dtype=np.float32))
 
     chunk = m.Chunk.allocate_layer0(2, fs=16000, max_nhar=4, options=opt)
@@ -31,11 +37,13 @@ def test_analysis_options_resize_nchannel_and_copy_chanfreq() -> None:
 
 
 def test_analysis_options_reject_inconsistent_nchannel_and_chanfreq() -> None:
-    with pytest.raises(ValueError, match="inconsistent"):
+    """Test analysis options reject inconsistent nchannel and chanfreq."""
+    with pytest.raises(ValueError, match='inconsistent'):
         m.AnalysisOptions(nchannel=4, chanfreq=[1000.0, 3000.0])
 
 
 def test_synthesis_options_support_init_kwargs() -> None:
+    """Test synthesis options support init kwargs."""
     opt = m.SynthesisOptions(fs=22050, use_iczt=0, use_l1=1, iczt_param_a=0.4, iczt_param_b=2.0)
 
     assert opt.fs == pytest.approx(22050)

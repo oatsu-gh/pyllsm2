@@ -1,24 +1,31 @@
+"""Tests: audio utils."""
+
 from __future__ import annotations
 
 from pathlib import Path
+from types import ModuleType
 
 import numpy as np
 import pytest
 
 
 def tests_root() -> Path:
+    """Tests root."""
     return Path(__file__).resolve().parent
 
 
 def audio_outputs_root() -> Path:
-    return tests_root() / "audio_outputs"
+    """Audio outputs root."""
+    return tests_root() / 'audio_outputs'
 
 
-def require_soundfile():
-    return pytest.importorskip("soundfile")
+def require_soundfile() -> ModuleType:
+    """Require soundfile."""
+    return pytest.importorskip('soundfile')
 
 
 def trim_or_pad(y: np.ndarray, target_len: int) -> np.ndarray:
+    """Trim or pad."""
     out = np.asarray(y, dtype=np.float32).reshape(-1)
     target_len = int(target_len)
     if out.size < target_len:
@@ -27,6 +34,7 @@ def trim_or_pad(y: np.ndarray, target_len: int) -> np.ndarray:
 
 
 def dominant_frequency_hz(y: np.ndarray, fs: int) -> float:
+    """Dominant frequency hz."""
     samples = np.asarray(y, dtype=np.float32).reshape(-1)
     if samples.size < 4:
         return 0.0
@@ -39,7 +47,10 @@ def dominant_frequency_hz(y: np.ndarray, fs: int) -> float:
     return float(freqs[peak_idx])
 
 
-def write_audio_output(category: str, name: str, y: np.ndarray, fs: int, *, subtype: str = "FLOAT") -> Path:
+def write_audio_output(
+    category: str, name: str, y: np.ndarray, fs: int, *, subtype: str = 'FLOAT'
+) -> Path:
+    """Write audio output."""
     sf = require_soundfile()
     out_dir = audio_outputs_root() / Path(category)
     out_dir.mkdir(parents=True, exist_ok=True)

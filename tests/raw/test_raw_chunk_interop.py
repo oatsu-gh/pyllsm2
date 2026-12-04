@@ -1,3 +1,5 @@
+"""Tests: test raw chunk interop."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -12,6 +14,7 @@ def _sample_layer0() -> m.Layer0Features:
 
 
 def test_python_objects_work_with_raw_chunk_functions() -> None:
+    """Test python objects work with raw chunk functions."""
     layer0 = _sample_layer0()
 
     chunk_ptr = m.raw.llsm_copy_chunk(layer0.ptr)
@@ -27,19 +30,25 @@ def test_python_objects_work_with_raw_chunk_functions() -> None:
 
 
 def test_raw_container_access_matches_python_views() -> None:
+    """Test raw container access matches python views."""
     layer0 = _sample_layer0()
     ffi = m.raw.ffi
 
-    nfrm_ptr = ffi.cast("int*", m.raw.llsm_container_get(layer0.ptr.conf, m.raw.LLSM_CONF_NFRM))
+    nfrm_ptr = ffi.cast('int*', m.raw.llsm_container_get(layer0.ptr.conf, m.raw.LLSM_CONF_NFRM))
     assert int(nfrm_ptr[0]) == layer0.nfrm
 
-    hm_ptr = ffi.cast("llsm_hmframe*", m.raw.llsm_container_get(layer0.ptr.frames[0], m.raw.LLSM_FRAME_HM))
+    hm_ptr = ffi.cast(
+        'llsm_hmframe*', m.raw.llsm_container_get(layer0.ptr.frames[0], m.raw.LLSM_FRAME_HM)
+    )
     assert hm_ptr != ffi.NULL
-    raw_ampl = np.frombuffer(ffi.buffer(hm_ptr.ampl, int(hm_ptr.nhar) * ffi.sizeof("FP_TYPE")), dtype=np.float32).copy()
+    raw_ampl = np.frombuffer(
+        ffi.buffer(hm_ptr.ampl, int(hm_ptr.nhar) * ffi.sizeof('FP_TYPE')), dtype=np.float32
+    ).copy()
     np.testing.assert_allclose(raw_ampl, layer0.ampl[0, : int(hm_ptr.nhar)])
 
 
 def test_raw_roundtrip_preserves_ndarray_created_features() -> None:
+    """Test raw roundtrip preserves ndarray created features."""
     layer0 = _sample_layer0()
 
     ptr = m.raw.llsm_copy_chunk(layer0.ptr)
@@ -59,6 +68,7 @@ def test_raw_roundtrip_preserves_ndarray_created_features() -> None:
 
 
 def test_raw_synthesize_output_matches_high_level_waveform() -> None:
+    """Test raw synthesize output matches high level waveform."""
     layer0 = _sample_layer0()
     options = m.SynthesisOptions(16000)
     raw_out = m.raw.llsm_synthesize(options.ptr, layer0.ptr)

@@ -1,4 +1,8 @@
+"""Tests: tone cases."""
+
 from __future__ import annotations
+
+from typing import Any
 
 import numpy as np
 import pyllsm2 as m
@@ -6,8 +10,11 @@ import pyllsm2 as m
 from tests._audio_utils import trim_or_pad
 
 
-def make_layer0_tone(*, fs: int = 44100, duration_s: float = 0.5, f0_hz: float = 440.0, nhop: int = 128):
-    ny = int(round(duration_s * fs))
+def make_layer0_tone(
+    *, fs: int = 44100, duration_s: float = 0.5, f0_hz: float = 440.0, nhop: int = 128
+) -> tuple[m.Layer0Features, dict[str, Any]]:
+    """Make layer0 tone."""
+    ny = round(duration_s * fs)
     nfrm = int(np.ceil(ny / nhop))
     nhar = int(np.floor((fs / 2.0) / f0_hz))
 
@@ -27,12 +34,30 @@ def make_layer0_tone(*, fs: int = 44100, duration_s: float = 0.5, f0_hz: float =
     opt_a.maxnhar_e = 0
     opt_a.npsd = 64
 
-    layer0 = m.Layer0Features.from_arrays(f0, ampl, phse, nhar=nhar_arr, fs=float(fs), options=opt_a)
-    meta = {"fs": fs, "duration_s": duration_s, "f0_hz": f0_hz, "nhop": nhop, "ny": ny, "nfrm": nfrm, "nhar": nhar}
+    layer0 = m.Layer0Features.from_arrays(
+        f0, ampl, phse, nhar=nhar_arr, fs=float(fs), options=opt_a
+    )
+    meta = {
+        'fs': fs,
+        'duration_s': duration_s,
+        'f0_hz': f0_hz,
+        'nhop': nhop,
+        'ny': ny,
+        'nfrm': nfrm,
+        'nhar': nhar,
+    }
     return layer0, meta
 
 
-def make_seeded_layer1_tone(*, fs: int = 44100, duration_s: float = 0.5, f0_hz: float = 440.0, nhop: int = 128, nfft: int = 1024):
+def make_seeded_layer1_tone(
+    *,
+    fs: int = 44100,
+    duration_s: float = 0.5,
+    f0_hz: float = 440.0,
+    nhop: int = 128,
+    nfft: int = 1024,
+) -> tuple[m.Layer0Features, m.Layer1Features, dict[str, Any]]:
+    """Make seeded layer1 tone."""
     layer0, meta = make_layer0_tone(fs=fs, duration_s=duration_s, f0_hz=f0_hz, nhop=nhop)
     layer1_seed = m.to_layer1(layer0, nfft)
 
@@ -44,13 +69,21 @@ def make_seeded_layer1_tone(*, fs: int = 44100, duration_s: float = 0.5, f0_hz: 
         fs=float(fs),
         vsphse_lengths=np.asarray(layer1_seed.vsphse_lengths, dtype=np.int32),
     )
-    meta.update({"nfft": nfft, "nspec": layer1.nspec})
+    meta.update({'nfft': nfft, 'nspec': layer1.nspec})
     return layer0, layer1, meta
 
 
-def make_manual_layer1_tone(*, fs: int = 44100, duration_s: float = 0.5, f0_hz: float = 440.0, nhop: int = 128, nfft: int = 1024):
+def make_manual_layer1_tone(
+    *,
+    fs: int = 44100,
+    duration_s: float = 0.5,
+    f0_hz: float = 440.0,
+    nhop: int = 128,
+    nfft: int = 1024,
+) -> tuple[m.Layer1Features, dict[str, Any]]:
+    """Make manual layer1 tone."""
     fnyq = fs / 2.0
-    ny = int(round(duration_s * fs))
+    ny = round(duration_s * fs)
     nfrm = int(np.ceil(ny / nhop))
     nhar = int(np.floor(fnyq / f0_hz))
     nspec = nfft // 2 + 1
@@ -66,7 +99,7 @@ def make_manual_layer1_tone(*, fs: int = 44100, duration_s: float = 0.5, f0_hz: 
     model = m.lfmodel_from_rd(float(rd_value), 1.0 / float(f0_hz), 1.0)
     vs_ampl = np.asarray(m.lfmodel_spectrum(model, freq), dtype=np.float32)
     if nhar > 1:
-        vs_ampl[1:] /= ((1.0 + np.arange(1, nhar, dtype=np.float32)) * vs_ampl[0])
+        vs_ampl[1:] /= (1.0 + np.arange(1, nhar, dtype=np.float32)) * vs_ampl[0]
     vs_ampl[0] = np.float32(1.0)
     vs_ampl = np.maximum(vs_ampl, np.float32(1e-8))
 
@@ -83,8 +116,8 @@ def make_manual_layer1_tone(*, fs: int = 44100, duration_s: float = 0.5, f0_hz: 
         np.float32(lip_radius),
         np.float32(f0_hz),
         int(nhar),
-        m.raw.ffi.from_buffer("FP_TYPE[]", pre_lip_ampl),
-        m.raw.ffi.from_buffer("FP_TYPE[]", pre_lip_phse),
+        m.raw.ffi.from_buffer('FP_TYPE[]', pre_lip_ampl),
+        m.raw.ffi.from_buffer('FP_TYPE[]', pre_lip_phse),
         1,
     )
 
@@ -92,7 +125,7 @@ def make_manual_layer1_tone(*, fs: int = 44100, duration_s: float = 0.5, f0_hz: 
     vt_harm_db = (20.0 * np.log10(vt_harm_ampl)).astype(np.float32)
     vt_harm_phse = m.raw.copy_fp_ptr(
         m.raw.lib.llsm_harmonic_minphase(
-            m.raw.ffi.from_buffer("FP_TYPE[]", np.ascontiguousarray(vt_harm_ampl)),
+            m.raw.ffi.from_buffer('FP_TYPE[]', np.ascontiguousarray(vt_harm_ampl)),
             int(nhar),
         ),
         int(nhar),
@@ -121,19 +154,22 @@ def make_manual_layer1_tone(*, fs: int = 44100, duration_s: float = 0.5, f0_hz: 
         vsphse_lengths=vsphse_lengths,
     )
     meta = {
-        "fs": fs,
-        "duration_s": duration_s,
-        "f0_hz": f0_hz,
-        "nhop": nhop,
-        "nfft": nfft,
-        "ny": ny,
-        "nfrm": nfrm,
-        "nhar": nhar,
-        "nspec": nspec,
+        'fs': fs,
+        'duration_s': duration_s,
+        'f0_hz': f0_hz,
+        'nhop': nhop,
+        'nfft': nfft,
+        'ny': ny,
+        'nfrm': nfrm,
+        'nhar': nhar,
+        'nspec': nspec,
     }
     return layer1, meta
 
 
-def render_chunk(chunk: m.Chunk | m.Layer0Features | m.Layer1Features, *, fs: int, ny: int) -> np.ndarray:
+def render_chunk(
+    chunk: m.Chunk | m.Layer0Features | m.Layer1Features, *, fs: int, ny: int
+) -> np.ndarray:
+    """Render chunk."""
     out = m.synthesize(m.SynthesisOptions(fs), chunk)
     return trim_or_pad(np.asarray(out.y, dtype=np.float32), ny)

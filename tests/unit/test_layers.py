@@ -1,3 +1,5 @@
+"""Tests: test layers."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -8,6 +10,7 @@ from tests._sample_data import mask_from_lengths, sample_layer0_arrays, sample_l
 
 
 def test_create_layer0_and_layer1_from_feature_objects() -> None:
+    """Test create layer0 and layer1 from feature objects."""
     f0, ampl, phse, nhar = sample_layer0_arrays()
 
     layer0 = m.Layer0Features.from_arrays(f0, ampl, phse, nhar=nhar, fs=16000)
@@ -26,6 +29,7 @@ def test_create_layer0_and_layer1_from_feature_objects() -> None:
 
 
 def test_create_layer0_and_layer1_directly_from_ndarrays() -> None:
+    """Test create layer0 and layer1 directly from ndarrays."""
     f0_0, ampl, phse, nhar = sample_layer0_arrays()
     layer0 = m.Layer0Features.from_arrays(f0_0, ampl, phse, nhar=nhar, fs=16000)
     mask0 = mask_from_lengths(nhar, ampl.shape[1])
@@ -33,7 +37,9 @@ def test_create_layer0_and_layer1_directly_from_ndarrays() -> None:
     np.testing.assert_allclose(layer0.phse[mask0], phse[mask0])
 
     f0_1, rd, vtmagn, vsphse, lengths = sample_layer1_arrays()
-    layer1 = m.Layer1Features.from_arrays(f0_1, rd, vtmagn, vsphse, fs=16000, vsphse_lengths=lengths)
+    layer1 = m.Layer1Features.from_arrays(
+        f0_1, rd, vtmagn, vsphse, fs=16000, vsphse_lengths=lengths
+    )
     mask1 = mask_from_lengths(lengths, vsphse.shape[1])
     np.testing.assert_allclose(layer1.f0, f0_1)
     np.testing.assert_allclose(layer1.rd, rd)
@@ -43,6 +49,7 @@ def test_create_layer0_and_layer1_directly_from_ndarrays() -> None:
 
 
 def test_chunk_allocate_layer0_and_layer1_support_direct_ndarray_properties() -> None:
+    """Test chunk allocate layer0 and layer1 support direct ndarray properties."""
     f0_0, ampl, phse, nhar = sample_layer0_arrays()
     chunk0 = m.Chunk.allocate_layer0(f0_0.size, fs=16000, max_nhar=ampl.shape[1])
     chunk0.f0 = f0_0
@@ -50,11 +57,15 @@ def test_chunk_allocate_layer0_and_layer1_support_direct_ndarray_properties() ->
     chunk0.phse = phse
     chunk0.nhar = nhar
     mask0 = mask_from_lengths(nhar, ampl.shape[1])
-    np.testing.assert_allclose(np.log(chunk0.ampl[mask0] + np.float32(1e-6)), np.log(ampl[mask0] + np.float32(1e-6)))
+    np.testing.assert_allclose(
+        np.log(chunk0.ampl[mask0] + np.float32(1e-6)), np.log(ampl[mask0] + np.float32(1e-6))
+    )
     np.testing.assert_allclose(chunk0.phse[mask0], phse[mask0])
 
     f0_1, rd, vtmagn, vsphse, lengths = sample_layer1_arrays()
-    chunk1 = m.Chunk.allocate_layer1(f0_1.size, fs=16000, nspec=vtmagn.shape[1], max_nhar=vsphse.shape[1])
+    chunk1 = m.Chunk.allocate_layer1(
+        f0_1.size, fs=16000, nspec=vtmagn.shape[1], max_nhar=vsphse.shape[1]
+    )
     chunk1.f0 = f0_1
     chunk1.rd = rd
     chunk1.vtmagn = vtmagn
@@ -67,6 +78,7 @@ def test_chunk_allocate_layer0_and_layer1_support_direct_ndarray_properties() ->
 
 
 def test_layer_copies_are_independent() -> None:
+    """Test layer copies are independent."""
     f0, ampl, phse, nhar = sample_layer0_arrays()
     layer0 = m.Layer0Features.from_arrays(f0, ampl, phse, nhar=nhar, fs=16000)
     clone0 = layer0.copy()
@@ -74,34 +86,44 @@ def test_layer_copies_are_independent() -> None:
     assert not np.allclose(layer0.f0, clone0.f0)
 
     f0_1, rd, vtmagn, vsphse, lengths = sample_layer1_arrays()
-    layer1 = m.Layer1Features.from_arrays(f0_1, rd, vtmagn, vsphse, fs=16000, vsphse_lengths=lengths)
+    layer1 = m.Layer1Features.from_arrays(
+        f0_1, rd, vtmagn, vsphse, fs=16000, vsphse_lengths=lengths
+    )
     clone1 = layer1.copy()
     clone1.rd[:] *= np.float32(0.8)
     assert not np.allclose(layer1.rd, clone1.rd)
 
 
 def test_layer_creation_rejects_mismatched_shapes() -> None:
+    """Test layer creation rejects mismatched shapes."""
     f0, ampl, phse, nhar = sample_layer0_arrays()
-    with pytest.raises(ValueError, match="ampl/phse shape mismatch"):
+    with pytest.raises(ValueError, match='ampl/phse shape mismatch'):
         m.Layer0Features.from_arrays(f0, ampl[:, :-1], phse, nhar=nhar, fs=16000)
 
-    with pytest.raises(ValueError, match="nhar contains values larger than harmonic matrix width"):
+    with pytest.raises(ValueError, match='nhar contains values larger than harmonic matrix width'):
         m.Layer0Features.from_arrays(f0, ampl, phse, nhar=nhar + 10, fs=16000)
 
     f0_1, rd, vtmagn, vsphse, lengths = sample_layer1_arrays()
-    with pytest.raises(ValueError, match="rd size mismatch"):
-        m.Layer1Features.from_arrays(f0_1, rd[:-1], vtmagn, vsphse, fs=16000, vsphse_lengths=lengths)
+    with pytest.raises(ValueError, match='rd size mismatch'):
+        m.Layer1Features.from_arrays(
+            f0_1, rd[:-1], vtmagn, vsphse, fs=16000, vsphse_lengths=lengths
+        )
 
-    with pytest.raises(ValueError, match="vsphse_lengths contains values larger than vsphse width"):
-        m.Layer1Features.from_arrays(f0_1, rd, vtmagn, vsphse, fs=16000, vsphse_lengths=lengths + 10)
+    with pytest.raises(
+        ValueError, match='vsphse_lengths contains values larger than vsphse width'
+    ):
+        m.Layer1Features.from_arrays(
+            f0_1, rd, vtmagn, vsphse, fs=16000, vsphse_lengths=lengths + 10
+        )
 
 
 def test_chunk_allocate_rejects_invalid_dimensions() -> None:
-    with pytest.raises(ValueError, match="nfrm must be positive"):
+    """Test chunk allocate rejects invalid dimensions."""
+    with pytest.raises(ValueError, match='nfrm must be positive'):
         m.Chunk.allocate_layer0(0, fs=16000, max_nhar=4)
 
-    with pytest.raises(ValueError, match="max_nhar must be non-negative"):
+    with pytest.raises(ValueError, match='max_nhar must be non-negative'):
         m.Chunk.allocate_layer0(3, fs=16000, max_nhar=-1)
 
-    with pytest.raises(ValueError, match="nspec must be non-negative"):
+    with pytest.raises(ValueError, match='nspec must be non-negative'):
         m.Chunk.allocate_layer1(3, fs=16000, nspec=-1, max_nhar=4)

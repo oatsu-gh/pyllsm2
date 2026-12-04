@@ -1,25 +1,29 @@
+"""Tests: test raw exports."""
+
 import pyllsm2 as m
 
 
 def test_raw_exports_exist_under_raw_module() -> None:
+    """Test raw exports exist under raw module."""
     required = [
-        "ffi",
-        "lib",
-        "container_attach",
-        "llsm_create_aoptions",
-        "llsm_create_soptions",
-        "llsm_analyze",
-        "llsm_synthesize",
-        "llsm_harmonic_analysis",
-        "LLSM_AOPTION_HMPP",
-        "LLSM_AOPTION_HMCZT",
+        'ffi',
+        'lib',
+        'container_attach',
+        'llsm_create_aoptions',
+        'llsm_create_soptions',
+        'llsm_analyze',
+        'llsm_synthesize',
+        'llsm_harmonic_analysis',
+        'LLSM_AOPTION_HMPP',
+        'LLSM_AOPTION_HMCZT',
     ]
     for name in required:
-        assert hasattr(m.raw, name), f"missing raw export: {name}"
+        assert hasattr(m.raw, name), f'missing raw export: {name}'
 
 
 def test_raw_aliases_and_version_constants_are_consistent() -> None:
-    assert m.raw.LLSM_VERSION_STRING == "2.1.0"
+    """Test raw aliases and version constants are consistent."""
+    assert m.raw.LLSM_VERSION_STRING == '2.1.0'
     assert m.raw.LLSM_VERSION_MAJOR == 2
     assert m.raw.LLSM_VERSION_MINOR == 1
     assert m.raw.LLSM_VERSION_REVISION == 0

@@ -1,6 +1,10 @@
+"""Tests: libllsm2 port utils."""
+
 from __future__ import annotations
 
 from pathlib import Path
+from types import ModuleType
+from typing import Any
 
 import numpy as np
 import pyllsm2 as m
@@ -8,29 +12,39 @@ import pytest
 
 from tests._audio_utils import write_audio_output
 
+type CData = Any  # cffi cdata pointers are untyped
+
 
 def workspace_root() -> Path:
+    """Workspace root."""
     return Path(__file__).resolve().parents[1]
 
+
 def project_root() -> Path:
+    """Project root."""
     return workspace_root().parent
 
+
 def libllsm2_test_dir() -> Path:
-    return project_root() / "libllsm2" / "test"
+    """Libllsm2 test dir."""
+    return project_root() / 'libllsm2' / 'test'
 
 
-def require_soundfile():
-    return pytest.importorskip("soundfile")
+def require_soundfile() -> ModuleType:
+    """Require soundfile."""
+    return pytest.importorskip('soundfile')
 
 
-def require_parselmouth():
-    return pytest.importorskip("parselmouth")
+def require_parselmouth() -> ModuleType:
+    """Require parselmouth."""
+    return pytest.importorskip('parselmouth')
 
 
 def read_test_wav(name: str, max_seconds: float = 2.0) -> tuple[np.ndarray, int]:
+    """Read test wav."""
     sf = require_soundfile()
     wav_path = libllsm2_test_dir() / name
-    x, fs = sf.read(str(wav_path), dtype="float32", always_2d=False)
+    x, fs = sf.read(str(wav_path), dtype='float32', always_2d=False)
     if x.ndim > 1:
         x = np.mean(x, axis=1, dtype=np.float32)
     if max_seconds > 0:
@@ -39,8 +53,9 @@ def read_test_wav(name: str, max_seconds: float = 2.0) -> tuple[np.ndarray, int]
 
 
 def write_test_output(name: str, y: np.ndarray, fs: int) -> Path:
+    """Write test output."""
     require_soundfile()
-    return write_audio_output("integration/pyllsm2_ports", name, y, fs, subtype="PCM_16")
+    return write_audio_output('integration/pyllsm2_ports', name, y, fs, subtype='PCM_16')
 
 
 def extract_f0_parselmouth(
@@ -50,6 +65,7 @@ def extract_f0_parselmouth(
     target_len: int,
     f0_min: float = 50.0,
 ) -> np.ndarray:
+    """Extract f0 parselmouth."""
     parselmouth = require_parselmouth()
     l_pad = int(np.ceil(1.5 / f0_min * sampling_rate))
     r_pad = hop_length * ((len(x) - 1) // hop_length + 1) - len(x) + l_pad + 1
@@ -59,7 +75,7 @@ def extract_f0_parselmouth(
         pitch_floor=f0_min,
         pitch_ceiling=1100,
     )
-    f0 = np.asarray(s.selected_array["frequency"], dtype=np.float32)
+    f0 = np.asarray(s.selected_array['frequency'], dtype=np.float32)
     if f0.size < target_len:
         f0 = np.pad(f0, (0, target_len - f0.size))
     f0 = f0[:target_len]
@@ -67,6 +83,7 @@ def extract_f0_parselmouth(
 
 
 def empirical_kld(x: np.ndarray, y: np.ndarray) -> float:
+    """Empirical kld."""
     x = np.asarray(x, dtype=np.float64).reshape(-1)
     y = np.asarray(y, dtype=np.float64).reshape(-1)
     nx = x.size
@@ -102,6 +119,7 @@ def _stft_mag(x: np.ndarray, nfft: int = 2048, hop: int = 512) -> np.ndarray:
 
 
 def verify_data_distribution(x: np.ndarray, y: np.ndarray) -> None:
+    """Verify data distribution."""
     x = np.asarray(x, dtype=np.float32).reshape(-1)
     y = np.asarray(y, dtype=np.float32).reshape(-1)
     n = min(x.size, y.size)
@@ -117,6 +135,7 @@ def verify_data_distribution(x: np.ndarray, y: np.ndarray) -> None:
 
 
 def verify_spectral_distribution(x: np.ndarray, y: np.ndarray) -> None:
+    """Verify spectral distribution."""
     sx = _stft_mag(x)
     sy = _stft_mag(y)
     nfrm = min(sx.shape[0], sy.shape[0])
@@ -132,6 +151,7 @@ def verify_spectral_distribution(x: np.ndarray, y: np.ndarray) -> None:
 
 
 def create_analysis_options(fs: int, nhop: int = 128) -> m.AnalysisOptions:
+    """Create analysis options."""
     opt_a = m.AnalysisOptions()
     opt_a.thop = nhop / float(fs)
     opt_a.npsd = 128
@@ -141,27 +161,39 @@ def create_analysis_options(fs: int, nhop: int = 128) -> m.AnalysisOptions:
 
 
 def create_synthesis_options(fs: int) -> m.SynthesisOptions:
+    """Create synthesis options."""
     return m.SynthesisOptions(fs)
 
 
 def output_dict(out: m.Output) -> dict[str, np.ndarray]:
-    return {"y": out.y, "y_sin": out.y_sin, "y_noise": out.y_noise}
+    """Output dict."""
+    return {'y': out.y, 'y_sin': out.y_sin, 'y_noise': out.y_noise}
 
 
-def raw_output_dict(raw, out_ptr) -> dict[str, np.ndarray]:
+def raw_output_dict(raw: ModuleType, out_ptr: CData) -> dict[str, np.ndarray]:
+    """Raw output dict."""
     ffi = raw.ffi
     ny = int(out_ptr.ny)
     return {
-        "y": np.frombuffer(ffi.buffer(out_ptr.y, ny * ffi.sizeof("FP_TYPE")), dtype=np.float32).copy(),
-        "y_sin": np.frombuffer(ffi.buffer(out_ptr.y_sin, ny * ffi.sizeof("FP_TYPE")), dtype=np.float32).copy(),
-        "y_noise": np.frombuffer(ffi.buffer(out_ptr.y_noise, ny * ffi.sizeof("FP_TYPE")), dtype=np.float32).copy(),
+        'y': np.frombuffer(
+            ffi.buffer(out_ptr.y, ny * ffi.sizeof('FP_TYPE')), dtype=np.float32
+        ).copy(),
+        'y_sin': np.frombuffer(
+            ffi.buffer(out_ptr.y_sin, ny * ffi.sizeof('FP_TYPE')), dtype=np.float32
+        ).copy(),
+        'y_noise': np.frombuffer(
+            ffi.buffer(out_ptr.y_noise, ny * ffi.sizeof('FP_TYPE')), dtype=np.float32
+        ).copy(),
     }
 
 
-def raw_create_analysis_options(raw, fs: int, nhop: int = 128, hm_method: int | None = None):
+def raw_create_analysis_options(
+    raw: ModuleType, fs: int, nhop: int = 128, hm_method: int | None = None
+) -> CData:
+    """Raw create analysis options."""
     opt = raw.lib.llsm_create_aoptions()
     if opt == raw.ffi.NULL:
-        raise MemoryError("llsm_create_aoptions returned NULL")
+        raise MemoryError('llsm_create_aoptions returned NULL')
     opt.thop = nhop / float(fs)
     opt.npsd = 128
     opt.maxnhar = 120
@@ -171,35 +203,42 @@ def raw_create_analysis_options(raw, fs: int, nhop: int = 128, hm_method: int | 
     return opt
 
 
-def raw_create_synthesis_options(raw, fs: int, use_l1: bool = False):
+def raw_create_synthesis_options(raw: ModuleType, fs: int, use_l1: bool = False) -> CData:
+    """Raw create synthesis options."""
     opt = raw.lib.llsm_create_soptions(float(fs))
     if opt == raw.ffi.NULL:
-        raise MemoryError("llsm_create_soptions returned NULL")
+        raise MemoryError('llsm_create_soptions returned NULL')
     opt.use_l1 = 1 if use_l1 else 0
     return opt
 
 
-def raw_analyze_chunk(raw, opt_a, x: np.ndarray, fs: int, f0: np.ndarray):
-    x_arr = raw.as_f32_array(x, "x")
-    f0_arr = raw.as_f32_array(f0, "f0")
+def raw_analyze_chunk(
+    raw: ModuleType, opt_a: CData, x: np.ndarray, fs: int, f0: np.ndarray
+) -> CData:
+    """Raw analyze chunk."""
+    x_arr = raw.as_f32_array(x, 'x')
+    f0_arr = raw.as_f32_array(f0, 'f0')
     chunk = raw.lib.llsm_analyze(
         opt_a,
-        raw.ffi.from_buffer("FP_TYPE[]", x_arr),
+        raw.ffi.from_buffer('FP_TYPE[]', x_arr),
         x_arr.size,
         float(fs),
-        raw.ffi.from_buffer("FP_TYPE[]", f0_arr),
+        raw.ffi.from_buffer('FP_TYPE[]', f0_arr),
         f0_arr.size,
         raw.ffi.NULL,
     )
     if chunk == raw.ffi.NULL:
-        raise RuntimeError("llsm_analyze returned NULL")
+        raise RuntimeError('llsm_analyze returned NULL')
     return chunk
 
 
-def raw_synthesize_output(raw, opt_s, chunk_ptr) -> dict[str, np.ndarray]:
+def raw_synthesize_output(
+    raw: ModuleType, opt_s: CData, chunk_ptr: CData
+) -> dict[str, np.ndarray]:
+    """Raw synthesize output."""
     out = raw.lib.llsm_synthesize(opt_s, chunk_ptr)
     if out == raw.ffi.NULL:
-        raise RuntimeError("llsm_synthesize returned NULL")
+        raise RuntimeError('llsm_synthesize returned NULL')
     try:
         return raw_output_dict(raw, out)
     finally:

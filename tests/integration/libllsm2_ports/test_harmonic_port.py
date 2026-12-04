@@ -1,3 +1,5 @@
+"""Tests: test harmonic port."""
+
 from __future__ import annotations
 
 import time
@@ -6,7 +8,9 @@ import numpy as np
 import pyllsm2 as m
 
 
-def _runtime_ratio_python(ampl: np.ndarray, phse: np.ndarray, nhar: int, nx: int, niter: int = 10) -> float:
+def _runtime_ratio_python(
+    ampl: np.ndarray, phse: np.ndarray, nhar: int, nx: int, niter: int = 10
+) -> float:
     ampl = np.asarray(ampl[:nhar], dtype=np.float32)
     phse = np.asarray(phse[:nhar], dtype=np.float32)
     t0 = time.perf_counter()
@@ -20,25 +24,32 @@ def _runtime_ratio_python(ampl: np.ndarray, phse: np.ndarray, nhar: int, nx: int
     return float(t_iczt / max(t_gensins, 1e-9))
 
 
-def _runtime_ratio_raw(ampl: np.ndarray, phse: np.ndarray, nhar: int, nx: int, niter: int = 10) -> float:
+def _runtime_ratio_raw(
+    ampl: np.ndarray, phse: np.ndarray, nhar: int, nx: int, niter: int = 10
+) -> float:
     ffi = m.raw.ffi
     lib = m.raw.lib
-    ampl = m.raw.as_f32_array(ampl[:nhar], "ampl")
-    phse = m.raw.as_f32_array(phse[:nhar], "phse")
+    ampl = m.raw.as_f32_array(ampl[:nhar], 'ampl')
+    phse = m.raw.as_f32_array(phse[:nhar], 'phse')
     t0 = time.perf_counter()
     for _ in range(niter):
-        ptr = lib.llsm_synthesize_harmonic_frame(ffi.from_buffer("FP_TYPE[]", ampl), ffi.from_buffer("FP_TYPE[]", phse), nhar, 0.001, nx)
+        ptr = lib.llsm_synthesize_harmonic_frame(
+            ffi.from_buffer('FP_TYPE[]', ampl), ffi.from_buffer('FP_TYPE[]', phse), nhar, 0.001, nx
+        )
         m.raw.copy_fp_ptr(ptr, nx, free_after=True)
     t_gensins = time.perf_counter() - t0
     t0 = time.perf_counter()
     for _ in range(niter):
-        ptr = lib.llsm_synthesize_harmonic_frame_iczt(ffi.from_buffer("FP_TYPE[]", ampl), ffi.from_buffer("FP_TYPE[]", phse), nhar, 0.001, nx)
+        ptr = lib.llsm_synthesize_harmonic_frame_iczt(
+            ffi.from_buffer('FP_TYPE[]', ampl), ffi.from_buffer('FP_TYPE[]', phse), nhar, 0.001, nx
+        )
         m.raw.copy_fp_ptr(ptr, nx, free_after=True)
     t_iczt = time.perf_counter() - t0
     return float(t_iczt / max(t_gensins, 1e-9))
 
 
 def test_harmonic_python_api() -> None:
+    """Test harmonic python api."""
     rng = np.random.default_rng(42)
     ampl = rng.normal(0, 1.0, 256).astype(np.float32)
     phse = rng.normal(0, 100.0, 256).astype(np.float32)
@@ -53,15 +64,16 @@ def test_harmonic_python_api() -> None:
 
 
 def test_harmonic_raw_api() -> None:
+    """Test harmonic raw api."""
     rng = np.random.default_rng(7)
     ampl = rng.normal(0, 1.0, 256).astype(np.float32)
     phse = rng.normal(0, 100.0, 256).astype(np.float32)
-    ampl_arr = m.raw.as_f32_array(ampl, "ampl")
-    phse_arr = m.raw.as_f32_array(phse, "phse")
+    ampl_arr = m.raw.as_f32_array(ampl, 'ampl')
+    phse_arr = m.raw.as_f32_array(phse, 'phse')
     y1 = m.raw.copy_fp_ptr(
         m.raw.lib.llsm_synthesize_harmonic_frame_iczt(
-            m.raw.ffi.from_buffer("FP_TYPE[]", ampl_arr),
-            m.raw.ffi.from_buffer("FP_TYPE[]", phse_arr),
+            m.raw.ffi.from_buffer('FP_TYPE[]', ampl_arr),
+            m.raw.ffi.from_buffer('FP_TYPE[]', phse_arr),
             ampl_arr.size,
             0.01,
             1024,
@@ -71,8 +83,8 @@ def test_harmonic_raw_api() -> None:
     )
     y2 = m.raw.copy_fp_ptr(
         m.raw.lib.llsm_synthesize_harmonic_frame(
-            m.raw.ffi.from_buffer("FP_TYPE[]", ampl_arr),
-            m.raw.ffi.from_buffer("FP_TYPE[]", phse_arr),
+            m.raw.ffi.from_buffer('FP_TYPE[]', ampl_arr),
+            m.raw.ffi.from_buffer('FP_TYPE[]', phse_arr),
             ampl_arr.size,
             0.01,
             1024,

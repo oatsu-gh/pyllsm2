@@ -323,9 +323,9 @@ void llsm_py_free(void* p);
 ffibuilder.cdef(CDEF + COMPAT_DECLS)
 
 _libllsm2_candidates = [
-    Path("vendor") / "libllsm2",
-    Path("libllsm2"),
-    Path("..") / "libllsm2",
+    Path('vendor') / 'libllsm2',
+    Path('libllsm2'),
+    Path('..') / 'libllsm2',
 ]
 _libllsm2 = None
 for _candidate in _libllsm2_candidates:
@@ -334,43 +334,42 @@ for _candidate in _libllsm2_candidates:
         break
 if _libllsm2 is None:
     raise RuntimeError(
-        "Cannot find libllsm2 source tree. Expected one of: "
-        "vendor/libllsm2, libllsm2, ../libllsm2"
+        'Cannot find libllsm2 source tree. Expected one of: vendor/libllsm2, libllsm2, ../libllsm2'
     )
 
 SOURCES = [
-    Path("src") / "pyllsm2" / "python_compat.c",
-    _libllsm2 / "container.c",
-    _libllsm2 / "frame.c",
-    _libllsm2 / "dsputils.c",
-    _libllsm2 / "llsmutils.c",
-    _libllsm2 / "layer0.c",
-    _libllsm2 / "layer1.c",
-    _libllsm2 / "coder.c",
-    _libllsm2 / "llsmrt.c",
-    _libllsm2 / "external" / "ciglet" / "ciglet.c",
-    _libllsm2 / "external" / "ciglet" / "external" / "fftsg_h.c",
-    _libllsm2 / "external" / "ciglet" / "external" / "fast_median.c",
-    _libllsm2 / "external" / "ciglet" / "external" / "wavfile.c",
+    Path('src') / 'pyllsm2' / 'python_compat.c',
+    _libllsm2 / 'container.c',
+    _libllsm2 / 'frame.c',
+    _libllsm2 / 'dsputils.c',
+    _libllsm2 / 'llsmutils.c',
+    _libllsm2 / 'layer0.c',
+    _libllsm2 / 'layer1.c',
+    _libllsm2 / 'coder.c',
+    _libllsm2 / 'llsmrt.c',
+    _libllsm2 / 'external' / 'ciglet' / 'ciglet.c',
+    _libllsm2 / 'external' / 'ciglet' / 'external' / 'fftsg_h.c',
+    _libllsm2 / 'external' / 'ciglet' / 'external' / 'fast_median.c',
+    _libllsm2 / 'external' / 'ciglet' / 'external' / 'wavfile.c',
 ]
 
 INCLUDE_DIRS = [
     _libllsm2,
-    _libllsm2 / "external",
-    _libllsm2 / "external" / "ciglet",
-    _libllsm2 / "external" / "ciglet" / "external",
+    _libllsm2 / 'external',
+    _libllsm2 / 'external' / 'ciglet',
+    _libllsm2 / 'external' / 'ciglet' / 'external',
 ]
 
 libraries = []
-if platform.system() != "Windows":
-    libraries.append("m")
+if platform.system() != 'Windows':
+    libraries.append('m')
 
 extra_compile_args = []
-if platform.system() != "Windows":
-    extra_compile_args.append("-std=c99")
+if platform.system() != 'Windows':
+    extra_compile_args.append('-std=c99')
 
 ffibuilder.set_source(
-    "pyllsm2._pyllsm2_cffi",
+    'pyllsm2._pyllsm2_cffi',
     r"""
     #include <stdlib.h>
     #define FP_TYPE float
@@ -391,12 +390,12 @@ ffibuilder.set_source(
       free(p);
     }
     """,
-    sources=[str(p).replace("\\", "/") for p in SOURCES],
-    include_dirs=[str(p).replace("\\", "/") for p in INCLUDE_DIRS],
-    define_macros=[("FP_TYPE", "float")],
+    sources=[str(p).replace('\\', '/') for p in SOURCES],
+    include_dirs=[str(p).replace('\\', '/') for p in INCLUDE_DIRS],
+    define_macros=[('FP_TYPE', 'float')],
     libraries=libraries,
     extra_compile_args=extra_compile_args,
 )
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     ffibuilder.compile(verbose=True)

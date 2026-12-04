@@ -1,13 +1,17 @@
+"""Tests: sample data."""
+
 from __future__ import annotations
 
 import numpy as np
 
 
 def mask_from_lengths(lengths: np.ndarray, width: int) -> np.ndarray:
+    """Mask from lengths."""
     return np.arange(width, dtype=np.int32)[None, :] < np.asarray(lengths, dtype=np.int32)[:, None]
 
 
 def sample_layer0_arrays() -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Sample layer0 arrays."""
     f0 = np.array([120.0, 150.0, 180.0, 210.0], dtype=np.float32)
     nhar = np.array([4, 3, 5, 2], dtype=np.int32)
     width = int(nhar.max())
@@ -20,6 +24,7 @@ def sample_layer0_arrays() -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarr
 
 
 def sample_layer1_arrays() -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Sample layer1 arrays."""
     f0 = np.array([120.0, 150.0, 180.0, 210.0], dtype=np.float32)
     rd = np.array([1.5, 1.7, 1.9, 2.1], dtype=np.float32)
     lengths = np.array([4, 3, 5, 2], dtype=np.int32)
