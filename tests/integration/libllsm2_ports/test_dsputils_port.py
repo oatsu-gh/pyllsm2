@@ -1,10 +1,16 @@
 from __future__ import annotations
 
 import numpy as np
-
 import pyllsm2 as m
 
-from ._shared import ffi, lib, make_spectrum, raw_harmonic_analysis_matrix, synthetic_harmonic_case, verify_harmonic_analysis_result
+from ._shared import (
+    ffi,
+    lib,
+    make_spectrum,
+    raw_harmonic_analysis_matrix,
+    synthetic_harmonic_case,
+    verify_harmonic_analysis_result,
+)
 
 
 def test_dsputils_python_api() -> None:

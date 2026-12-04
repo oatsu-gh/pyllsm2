@@ -3,10 +3,19 @@ from __future__ import annotations
 import math
 
 import numpy as np
-
 import pyllsm2 as m
 
-from ._shared import raw_analyze_chunk, LLSM_FRAME_GROWLSTRENGTH, ffi, lib, python_analysis_pair, raw_analysis_pair, raw_chunk_to_layer1, raw_output, write_test_output
+from ._shared import (
+    LLSM_FRAME_GROWLSTRENGTH,
+    ffi,
+    lib,
+    python_analysis_pair,
+    raw_analysis_pair,
+    raw_analyze_chunk,
+    raw_chunk_to_layer1,
+    raw_output,
+    write_test_output,
+)
 
 
 def test_pbpeffects_python_api() -> None:

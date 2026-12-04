@@ -41,23 +41,22 @@ def test_layer0_anasynth_raw_api() -> None:
         (m.raw.LLSM_AOPTION_HMCZT, "hmczt"),
     ):
         x, fs, _, _, f0, opt_a, opt_s = raw_analysis_pair(max_seconds=1.6, hm_method=method)
-        with opt_a, opt_s:
-            with m.Chunk(m.raw.lib.llsm_analyze(
-                opt_a.ptr,
-                m.raw.ffi.from_buffer("FP_TYPE[]", m.raw.as_f32_array(x, "x")),
-                x.size,
-                float(fs),
-                m.raw.ffi.from_buffer("FP_TYPE[]", m.raw.as_f32_array(f0, "f0")),
-                f0.size,
-                m.raw.ffi.NULL,
-            )) as chunk:
-                d0 = raw_output(opt_s, chunk)
-                write_test_output(f"layer0_raw_{suffix}.wav", d0["y"], fs)
-                verify_data_distribution(x, d0["y"])
-                verify_spectral_distribution(x, d0["y"])
-                lib.llsm_chunk_phasesync_rps(chunk.ptr, 0)
-                lib.llsm_chunk_phasepropagate(chunk.ptr, 1)
-                d1 = raw_output(opt_s, chunk)
-                write_test_output(f"layer0_raw_{suffix}_phasesync.wav", d1["y"], fs)
-                verify_data_distribution(x, d1["y"])
-                verify_spectral_distribution(x, d1["y"])
+        with opt_a, opt_s, m.Chunk(m.raw.lib.llsm_analyze(
+            opt_a.ptr,
+            m.raw.ffi.from_buffer("FP_TYPE[]", m.raw.as_f32_array(x, "x")),
+            x.size,
+            float(fs),
+            m.raw.ffi.from_buffer("FP_TYPE[]", m.raw.as_f32_array(f0, "f0")),
+            f0.size,
+            m.raw.ffi.NULL,
+        )) as chunk:
+            d0 = raw_output(opt_s, chunk)
+            write_test_output(f"layer0_raw_{suffix}.wav", d0["y"], fs)
+            verify_data_distribution(x, d0["y"])
+            verify_spectral_distribution(x, d0["y"])
+            lib.llsm_chunk_phasesync_rps(chunk.ptr, 0)
+            lib.llsm_chunk_phasepropagate(chunk.ptr, 1)
+            d1 = raw_output(opt_s, chunk)
+            write_test_output(f"layer0_raw_{suffix}_phasesync.wav", d1["y"], fs)
+            verify_data_distribution(x, d1["y"])
+            verify_spectral_distribution(x, d1["y"])

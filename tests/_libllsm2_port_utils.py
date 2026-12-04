@@ -3,9 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
-import pytest
-
 import pyllsm2 as m
+import pytest
 
 from tests._audio_utils import write_audio_output
 

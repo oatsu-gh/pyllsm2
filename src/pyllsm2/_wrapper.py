@@ -7,8 +7,9 @@ classes and functions.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any, Iterable, Tuple
+from typing import Any, Tuple
 
 import numpy as np
 from numpy.typing import NDArray
@@ -47,6 +48,7 @@ class HarmonicsView:
         nhar: ``int32`` array with shape ``(nfrm,)``.
             Axis 0 is frame index; each value is the valid harmonic count for
             the corresponding frame.
+
     """
 
     ampl: FloatArray2D
@@ -60,7 +62,6 @@ def as_f32_array(data: Iterable[float], name: str = "data") -> FloatArray1D:
     Returns an array with shape ``(n,)`` where axis 0 is the only sample/frame
     axis for the requested input.
     """
-
     arr = np.asarray(data, dtype=FP_DTYPE)
     if arr.ndim != 1:
         raise ValueError(f"{name} must be 1-D")
@@ -73,7 +74,6 @@ def as_i32_array(data: Iterable[int], name: str = "data") -> IntArray1D:
     Returns an array with shape ``(n,)`` where axis 0 is the only sample/frame
     axis for the requested input.
     """
-
     arr = np.asarray(data, dtype=np.int32)
     if arr.ndim != 1:
         raise ValueError(f"{name} must be 1-D")
@@ -82,7 +82,6 @@ def as_i32_array(data: Iterable[int], name: str = "data") -> IntArray1D:
 
 def as_char_array(value: str | bytes):
     """Allocate a native ``char[]`` buffer from ASCII text or raw bytes."""
-
     if isinstance(value, bytes):
         raw = value
     else:
@@ -92,14 +91,12 @@ def as_char_array(value: str | bytes):
 
 def free(ptr) -> None:
     """Free memory that was allocated by the Python compatibility layer."""
-
     if ptr != ffi.NULL:
         lib.llsm_py_free(ptr)
 
 
 def copy_fp_ptr(ptr, n: int, free_after: bool = True) -> np.ndarray:
     """Copy a native ``FP_TYPE*`` buffer into a standalone NumPy array."""
-
     if ptr == ffi.NULL:
         raise MemoryError("native call returned NULL pointer")
     out = np.frombuffer(ffi.buffer(ptr, int(n) * ffi.sizeof("FP_TYPE")), dtype=FP_DTYPE).copy()
@@ -110,7 +107,6 @@ def copy_fp_ptr(ptr, n: int, free_after: bool = True) -> np.ndarray:
 
 def copy_int_ptr(ptr, n: int, free_after: bool = True) -> np.ndarray:
     """Copy a native ``int*`` buffer into a standalone NumPy array."""
-
     if ptr == ffi.NULL:
         raise MemoryError("native call returned NULL pointer")
     out = np.frombuffer(ffi.buffer(ptr, int(n) * ffi.sizeof("int")), dtype=np.int32).copy()
@@ -121,13 +117,11 @@ def copy_int_ptr(ptr, n: int, free_after: bool = True) -> np.ndarray:
 
 def container_attach(dst, index: int, ptr, dtor=ffi.NULL, copyctor=ffi.NULL) -> None:
     """Attach a raw pointer to an ``llsm_container`` member slot."""
-
     lib.llsm_py_container_attach(dst, int(index), ptr, dtor, copyctor)
 
 
 def output_to_numpy(out_ptr, free_after: bool = False):
     """Convert a native ``llsm_output*`` into the default waveform array."""
-
     if out_ptr == ffi.NULL:
         raise MemoryError("llsm_output is NULL")
     ny = int(out_ptr.ny)
@@ -327,6 +321,7 @@ def _chunk_set_vector_matrix(ptr, member_idx: int, values: FloatArray2D, lengths
     Args:
         values: shape ``(nfrm, max_len)``; axis 1 is per-frame element index.
         lengths: optional shape ``(nfrm,)`` valid prefix lengths per frame.
+
     """
     values_arr = np.asarray(values, dtype=FP_DTYPE)
     if values_arr.ndim != 2:
@@ -357,7 +352,6 @@ def _chunk_set_vector_matrix(ptr, member_idx: int, values: FloatArray2D, lengths
 
 def _reshape_matrix_like(current: FloatArray2D, target: FloatArray2D) -> FloatArray2D:
     """Resize one dense matrix to match another while preserving overlap."""
-
     if current.shape == target.shape:
         return current
     out = np.zeros_like(target, dtype=FP_DTYPE)
@@ -374,7 +368,6 @@ def _resolve_harmonic_lengths(current: IntArray1D, width: int) -> IntArray1D:
     If the current chunk has no active harmonics yet, assigning a dense matrix
     implies that every column up to ``width`` is valid.
     """
-
     current_arr = np.asarray(current, dtype=np.int32)
     if current_arr.size == 0:
         return current_arr
@@ -398,9 +391,8 @@ def _create_chunk_for_layer(
     layer: int,
     max_nhar: int,
     nspec: int | None = None,
-) -> "Chunk":
+) -> Chunk:
     """Allocate a chunk with concrete per-frame members for one target layer."""
-
     conf = _make_chunk_conf(options, int(nfrm), float(fs), maxnhar=int(max_nhar), nspec=nspec)
     try:
         chunk_ptr = lib.llsm_create_chunk(conf, 0)
@@ -426,7 +418,7 @@ def _create_chunk_for_layer(
         raise
 
 
-def _copy_synthesis_options(options: SynthesisOptions | Any, use_l1: bool | None = None) -> "SynthesisOptions":
+def _copy_synthesis_options(options: SynthesisOptions | Any, use_l1: bool | None = None) -> SynthesisOptions:
     src = options if isinstance(options, SynthesisOptions) else SynthesisOptions(ptr=_unwrap_synthesis_options(options), owns_memory=False)
     src._ensure_open()
     dst = SynthesisOptions(fs=float(src.fs))
@@ -439,7 +431,7 @@ def _copy_synthesis_options(options: SynthesisOptions | Any, use_l1: bool | None
     return dst
 
 
-def _copy_analysis_options(options: AnalysisOptions | Any | None = None) -> "AnalysisOptions":
+def _copy_analysis_options(options: AnalysisOptions | Any | None = None) -> AnalysisOptions:
     if options is None:
         return AnalysisOptions()
     src = options if isinstance(options, AnalysisOptions) else AnalysisOptions(ptr=_unwrap_analysis_options(options), owns_memory=False)
@@ -573,7 +565,7 @@ class Layer0Features(_FeatureContainer):
         *,
         fs: float,
         options: AnalysisOptions | Any | None = None,
-    ) -> "Layer0Features":
+    ) -> Layer0Features:
         """Create layer-0 features from dense NumPy arrays.
 
         Args:
@@ -582,6 +574,7 @@ class Layer0Features(_FeatureContainer):
             phse: shape ``(nfrm, max_nhar)``; axis 1 is harmonic index.
             nhar: optional shape ``(nfrm,)`` valid harmonic counts per frame.
             fs: sampling rate in Hz.
+
         """
         return cls(Chunk.from_layer0_arrays(f0, ampl, phse, nhar=nhar, fs=fs, options=options), validate=False)
 
@@ -623,7 +616,7 @@ class Layer0Features(_FeatureContainer):
     def phse(self, values: FloatArray2D) -> None:
         self._chunk.phse = values
 
-    def copy(self) -> "Layer0Features":
+    def copy(self) -> Layer0Features:
         return Layer0Features(_copy_chunk_ptr(self.ptr))
 
     def frame_scalar(self, member_idx: int, default: float = np.nan) -> FloatArray1D:
@@ -642,10 +635,10 @@ class Layer0Features(_FeatureContainer):
     def enable_pulse_by_pulse(self, mask: Iterable[int] | Iterable[bool], clear_harmonics: bool = True) -> None:
         self._chunk.enable_pulse_by_pulse(mask, clear_harmonics=clear_harmonics)
 
-    def resample_linear_f0(self, nfrm_new: int) -> "Layer0Features":
+    def resample_linear_f0(self, nfrm_new: int) -> Layer0Features:
         return Layer0Features(self._chunk.resample_linear_f0(nfrm_new))
 
-    def to_layer1(self, nfft: int) -> "Layer1Features":
+    def to_layer1(self, nfft: int) -> Layer1Features:
         chunk_ptr = _copy_chunk_ptr(self.ptr)
         lib.llsm_chunk_tolayer1(chunk_ptr, int(nfft))
         return Layer1Features(chunk_ptr)
@@ -676,7 +669,7 @@ class Layer1Features(_FeatureContainer):
         fs: float,
         options: AnalysisOptions | Any | None = None,
         vsphse_lengths: Iterable[int] | None = None,
-    ) -> "Layer1Features":
+    ) -> Layer1Features:
         """Create layer-1 features from dense NumPy arrays.
 
         Args:
@@ -686,6 +679,7 @@ class Layer1Features(_FeatureContainer):
             vsphse: shape ``(nfrm, max_nhar)``; axis 1 is source-harmonic index.
             vsphse_lengths: optional shape ``(nfrm,)`` valid source-phase counts.
             fs: sampling rate in Hz.
+
         """
         return cls(
             Chunk.from_layer1_arrays(
@@ -747,13 +741,13 @@ class Layer1Features(_FeatureContainer):
     def nspec(self) -> int:
         return self._chunk.nspec
 
-    def copy(self) -> "Layer1Features":
+    def copy(self) -> Layer1Features:
         return Layer1Features(_copy_chunk_ptr(self.ptr))
 
     def enable_pulse_by_pulse(self, mask: Iterable[int] | Iterable[bool], clear_harmonics: bool = True) -> None:
         self._chunk.enable_pulse_by_pulse(mask, clear_harmonics=clear_harmonics)
 
-    def resample_linear_f0(self, nfrm_new: int) -> "Layer1Features":
+    def resample_linear_f0(self, nfrm_new: int) -> Layer1Features:
         return Layer1Features(self._chunk.resample_linear_f0(nfrm_new), validate=False)
 
     def pitch_shift(self, ratio: float, compensate_vtmagn_db: bool = True, clear_harmonics: bool = True) -> None:
@@ -795,7 +789,7 @@ class AnalysisOptions:
         self._closed = False
         self._apply_init_kwargs(kwargs)
 
-    def __enter__(self) -> "AnalysisOptions":
+    def __enter__(self) -> AnalysisOptions:
         self._ensure_open()
         return self
 
@@ -818,7 +812,6 @@ class AnalysisOptions:
 
     def close(self) -> None:
         """Release the owned native options object."""
-
         if not self._closed and self._owns_memory:
             lib.llsm_delete_aoptions(self.ptr)
         self._closed = True
@@ -911,7 +904,7 @@ class SynthesisOptions:
         for name, value in kwargs.items():
             setattr(self, name, value)
 
-    def __enter__(self) -> "SynthesisOptions":
+    def __enter__(self) -> SynthesisOptions:
         self._ensure_open()
         return self
 
@@ -934,7 +927,6 @@ class SynthesisOptions:
 
     def close(self) -> None:
         """Release the owned native options object."""
-
         if not self._closed and self._owns_memory:
             lib.llsm_delete_soptions(self.ptr)
         self._closed = True
@@ -973,7 +965,7 @@ class Chunk:
         fs: float,
         max_nhar: int,
         options: AnalysisOptions | Any | None = None,
-    ) -> "Chunk":
+    ) -> Chunk:
         """Allocate a layer-0-oriented chunk.
 
         The allocated chunk exposes writable ndarray properties:
@@ -983,7 +975,6 @@ class Chunk:
         - ``phse`` with shape ``(nfrm, max_nhar)``
         - ``nhar`` with shape ``(nfrm,)``
         """
-
         nfrm = int(nfrm)
         max_nhar = int(max_nhar)
         if nfrm <= 0:
@@ -1001,7 +992,7 @@ class Chunk:
         nspec: int,
         max_nhar: int,
         options: AnalysisOptions | Any | None = None,
-    ) -> "Chunk":
+    ) -> Chunk:
         """Allocate a layer-1-oriented chunk.
 
         The allocated chunk exposes writable ndarray properties:
@@ -1012,7 +1003,6 @@ class Chunk:
         - ``vsphse`` with shape ``(nfrm, max_nhar)``
         - ``vsphse_lengths`` with shape ``(nfrm,)``
         """
-
         nfrm = int(nfrm)
         nspec = int(nspec)
         max_nhar = int(max_nhar)
@@ -1041,7 +1031,7 @@ class Chunk:
         *,
         fs: float,
         options: AnalysisOptions | Any | None = None,
-    ) -> "Chunk":
+    ) -> Chunk:
         """Create a layer-0-oriented chunk from dense arrays.
 
         Args:
@@ -1049,6 +1039,7 @@ class Chunk:
             ampl: shape ``(nfrm, max_nhar)``; axis 1 is harmonic index.
             phse: shape ``(nfrm, max_nhar)``; axis 1 is harmonic index.
             nhar: optional shape ``(nfrm,)`` valid harmonic counts per frame.
+
         """
         f0_arr = as_f32_array(f0, "f0")
         ampl_arr = np.asarray(ampl, dtype=FP_DTYPE)
@@ -1088,7 +1079,7 @@ class Chunk:
         fs: float,
         options: AnalysisOptions | Any | None = None,
         vsphse_lengths: Iterable[int] | None = None,
-    ) -> "Chunk":
+    ) -> Chunk:
         """Create a layer-1-oriented chunk from dense arrays.
 
         Args:
@@ -1097,6 +1088,7 @@ class Chunk:
             vtmagn: shape ``(nfrm, nspec)``; axis 1 is spectral-bin index.
             vsphse: shape ``(nfrm, max_nhar)``; axis 1 is source-harmonic index.
             vsphse_lengths: optional shape ``(nfrm,)`` valid source-phase counts.
+
         """
         f0_arr = as_f32_array(f0, "f0")
         rd_arr = as_f32_array(rd, "rd")
@@ -1140,7 +1132,7 @@ class Chunk:
         self._owns_memory = owns_memory
         self._closed = False
 
-    def __enter__(self) -> "Chunk":
+    def __enter__(self) -> Chunk:
         self._ensure_open()
         return self
 
@@ -1163,21 +1155,18 @@ class Chunk:
 
     def close(self) -> None:
         """Release the owned native chunk."""
-
         if not self._closed and self._owns_memory:
             lib.llsm_delete_chunk(self.ptr)
         self._closed = True
 
-    def copy(self) -> "Chunk":
+    def copy(self) -> Chunk:
         """Return a deep copy of the chunk."""
-
         self._ensure_open()
         return Chunk(lib.llsm_copy_chunk(self.ptr))
 
     @property
     def nfrm(self) -> int:
         """Number of frames stored in the chunk."""
-
         self._ensure_open()
         nfrm = int(lib.llsm_py_chunk_nfrm(self.ptr))
         if nfrm < 0:
@@ -1190,7 +1179,6 @@ class Chunk:
 
         Axis 0 is frame index over time.
         """
-
         return self.frame_f0()
 
     @f0.setter
@@ -1203,7 +1191,6 @@ class Chunk:
 
         Axis 0 is frame index over time.
         """
-
         self._ensure_open()
         _ensure_chunk_harmonics_view(self.ptr)
         return _i32_view_1d(self.ptr.py_frame_nhar, self.nfrm)
@@ -1222,7 +1209,6 @@ class Chunk:
         Axis 0 is frame index over time.
         Axis 1 is harmonic index within each frame.
         """
-
         return self.harmonics(fill_value=0.0).ampl
 
     @ampl.setter
@@ -1243,7 +1229,6 @@ class Chunk:
         Axis 0 is frame index over time.
         Axis 1 is harmonic index within each frame.
         """
-
         return self.harmonics(fill_value=0.0).phse
 
     @phse.setter
@@ -1260,7 +1245,6 @@ class Chunk:
     @property
     def rd(self) -> FloatArray1D:
         """Rd vector with shape ``(nfrm,)`` where axis 0 is frame index."""
-
         self._ensure_open()
         _ensure_chunk_rd_view(self.ptr)
         return _f32_view_1d(self.ptr.py_frame_rd, self.nfrm)
@@ -1276,7 +1260,6 @@ class Chunk:
         Axis 0 is frame index over time.
         Axis 1 is spectral-bin index.
         """
-
         values, _ = _chunk_vector_view(self.ptr, _LLSM_FRAME_VTMAGN)
         return values
 
@@ -1291,7 +1274,6 @@ class Chunk:
         Axis 0 is frame index over time.
         Axis 1 is source-harmonic index.
         """
-
         values, _ = _chunk_vector_view(self.ptr, _LLSM_FRAME_VSPHSE)
         return values
 
@@ -1309,7 +1291,6 @@ class Chunk:
 
         Axis 0 is frame index over time.
         """
-
         return _chunk_vector_lengths_view(self.ptr, _LLSM_FRAME_VSPHSE)
 
     @vsphse_lengths.setter
@@ -1322,20 +1303,17 @@ class Chunk:
     @property
     def nspec(self) -> int:
         """Spectral width for layer-1 vocal-tract magnitude matrices."""
-
         self._ensure_open()
         return _chunk_conf_int(self.ptr, _LLSM_CONF_NSPEC, default=0)
 
     def frame_f0(self) -> FloatArray1D:
         """Return the frame-wise F0 track with shape ``(nfrm,)``."""
-
         self._ensure_open()
         _ensure_chunk_f0_view(self.ptr)
         return _f32_view_1d(self.ptr.py_frame_f0, self.nfrm)
 
     def set_frame_f0(self, f0: Iterable[float]) -> None:
         """Replace the frame-wise F0 track."""
-
         self._ensure_open()
         arr = as_f32_array(f0, "f0")
         if arr.size != self.nfrm:
@@ -1346,7 +1324,6 @@ class Chunk:
 
     def frame_nhar(self) -> IntArray1D:
         """Return valid harmonic counts with shape ``(nfrm,)``."""
-
         self._ensure_open()
         nfrm = self.nfrm
         out = np.empty(nfrm, dtype=np.int32)
@@ -1361,8 +1338,8 @@ class Chunk:
         Returns:
             Tuple ``(ampl, phse)`` where both arrays have shape ``(nhar_i,)`` and
             axis 0 is harmonic index within the selected frame.
-        """
 
+        """
         self._ensure_open()
         frame = self.ptr.frames[int(frame_idx)]
         hm_ptr = ffi.cast("llsm_hmframe*", lib.llsm_container_get(frame, _LLSM_FRAME_HM))
@@ -1375,7 +1352,6 @@ class Chunk:
 
     def set_frame_harmonics(self, frame_idx: int, ampl: Iterable[float], phse: Iterable[float]) -> None:
         """Replace the harmonic amplitudes and phases for one frame."""
-
         self._ensure_open()
         ampl_arr = as_f32_array(ampl, "ampl")
         phse_arr = as_f32_array(phse, "phse")
@@ -1395,7 +1371,6 @@ class Chunk:
 
     def to_layer1(self, nfft: int) -> None:
         """Augment the chunk with layer-1 parameters in place."""
-
         self._ensure_open()
         lib.llsm_chunk_tolayer1(self.ptr, int(nfft))
         if self.ptr.py_frame_f0 != ffi.NULL:
@@ -1409,7 +1384,6 @@ class Chunk:
 
     def to_layer0(self) -> None:
         """Rebuild layer-0 harmonics from existing layer-1 parameters."""
-
         self._ensure_open()
         lib.llsm_chunk_tolayer0(self.ptr)
         if self.ptr.py_hm_ampl != ffi.NULL:
@@ -1417,13 +1391,11 @@ class Chunk:
 
     def phasesync_rps(self, layer1_based: bool = False) -> None:
         """Synchronize harmonic phases using relative phase shift."""
-
         self._ensure_open()
         lib.llsm_chunk_phasesync_rps(self.ptr, 1 if layer1_based else 0)
 
     def phasepropagate(self, sign: int = 1) -> None:
         """Add or subtract integrated F0 from harmonic phases in place."""
-
         self._ensure_open()
         lib.llsm_chunk_phasepropagate(self.ptr, int(sign))
 
@@ -1433,8 +1405,8 @@ class Chunk:
         Returns:
             `HarmonicsView` with ``ampl/phse`` shape ``(nfrm, max_nhar)`` and
             ``nhar`` shape ``(nfrm,)``.
-        """
 
+        """
         self._ensure_open()
         ampl, phse, nhar = _chunk_harmonics_views(self.ptr)
         if fill_value != 0.0 and ampl.size > 0:
@@ -1452,8 +1424,8 @@ class Chunk:
             ampl: shape ``(nfrm, max_nhar)``; axis 1 is harmonic index.
             phse: shape ``(nfrm, max_nhar)``; axis 1 is harmonic index.
             nhar: optional shape ``(nfrm,)`` valid harmonic counts per frame.
-        """
 
+        """
         self._ensure_open()
         ampl_arr = np.asarray(ampl, dtype=FP_DTYPE)
         phse_arr = np.asarray(phse, dtype=FP_DTYPE)
@@ -1485,7 +1457,6 @@ class Chunk:
 
     def clear_member(self, member_idx: int, mask: Iterable[int] | Iterable[bool] | None = None) -> None:
         """Clear one frame member across selected frames."""
-
         self._ensure_open()
         mask_arr = _normalize_frame_mask(mask, self.nfrm)
         mask_u8 = np.ascontiguousarray(mask_arr.astype(np.uint8))
@@ -1509,7 +1480,6 @@ class Chunk:
         self, mask: Iterable[int] | Iterable[bool], clear_harmonics: bool = True
     ) -> None:
         """Enable pulse-by-pulse synthesis on selected frames."""
-
         self._ensure_open()
         mask_arr = _normalize_frame_mask(mask, self.nfrm)
         mask_u8 = np.ascontiguousarray(mask_arr.astype(np.uint8))
@@ -1529,7 +1499,6 @@ class Chunk:
         Returns a ``float32`` vector with shape ``(nfrm,)`` where axis 0 is
         frame index over time.
         """
-
         self._ensure_open()
         out = np.empty(self.nfrm, dtype=FP_DTYPE)
         rc = int(
@@ -1543,7 +1512,6 @@ class Chunk:
 
     def set_frame_scalar(self, member_idx: int, values: Iterable[float]) -> None:
         """Set a scalar frame member across the whole chunk."""
-
         self._ensure_open()
         arr = as_f32_array(values, "values")
         if arr.size != self.nfrm:
@@ -1554,9 +1522,8 @@ class Chunk:
         if rc != 0:
             raise RuntimeError(f"llsm_py_chunk_set_scalar failed with code {rc}")
 
-    def resample_linear_f0(self, nfrm_new: int) -> "Chunk":
+    def resample_linear_f0(self, nfrm_new: int) -> Chunk:
         """Create a new chunk with linearly resampled frame count and F0."""
-
         self._ensure_open()
         nfrm_new = int(nfrm_new)
         if nfrm_new <= 0:
@@ -1603,7 +1570,6 @@ class Chunk:
         self, ratio: float, compensate_vtmagn_db: bool = True, clear_harmonics: bool = True
     ) -> None:
         """Apply an in-place pitch shift to existing layer-1 parameters."""
-
         self._ensure_open()
         ratio = float(ratio)
         if ratio <= 0.0:
@@ -1622,9 +1588,7 @@ class Coder:
 
     def __init__(self, conf_or_chunk, order_spec: int = 64, order_bap: int = 5, ptr=None, owns_memory: bool = True):
         if ptr is None:
-            if isinstance(conf_or_chunk, _FeatureContainer):
-                conf = conf_or_chunk.ptr.conf
-            elif isinstance(conf_or_chunk, Chunk):
+            if isinstance(conf_or_chunk, _FeatureContainer) or isinstance(conf_or_chunk, Chunk):
                 conf = conf_or_chunk.ptr.conf
             else:
                 conf = conf_or_chunk
@@ -1635,7 +1599,7 @@ class Coder:
         self._owns_memory = owns_memory
         self._closed = False
 
-    def __enter__(self) -> "Coder":
+    def __enter__(self) -> Coder:
         self._ensure_open()
         return self
 
@@ -1658,14 +1622,12 @@ class Coder:
 
     def close(self) -> None:
         """Release the owned native coder."""
-
         if not self._closed and self._owns_memory:
             lib.llsm_delete_coder(self.ptr)
         self._closed = True
 
     def encode_frame(self, frame) -> np.ndarray:
         """Encode one native LLSM frame into a feature vector."""
-
         self._ensure_open()
         enc = lib.llsm_coder_encode(self.ptr, frame)
         if enc == ffi.NULL:
@@ -1680,7 +1642,6 @@ class Coder:
         self, chunk: Chunk | Any, decode_layer0: bool = True, decode_layer1: bool = True
     ) -> Any:
         """Reconstruct one or two chunks from coded frame features."""
-
         self._ensure_open()
         if not decode_layer0 and not decode_layer1:
             raise ValueError("at least one of decode_layer0/decode_layer1 must be True")
@@ -1721,9 +1682,7 @@ class RTSynthBuffer:
                 self._owned_options = opt_obj
             else:
                 opt_ptr = _unwrap_synthesis_options(options)
-            if isinstance(conf_or_chunk, _FeatureContainer):
-                conf_ptr = conf_or_chunk.ptr.conf
-            elif isinstance(conf_or_chunk, Chunk):
+            if isinstance(conf_or_chunk, _FeatureContainer) or isinstance(conf_or_chunk, Chunk):
                 conf_ptr = conf_or_chunk.ptr.conf
             else:
                 conf_ptr = conf_or_chunk
@@ -1734,7 +1693,7 @@ class RTSynthBuffer:
         self._owns_memory = owns_memory
         self._closed = False
 
-    def __enter__(self) -> "RTSynthBuffer":
+    def __enter__(self) -> RTSynthBuffer:
         self._ensure_open()
         return self
 
@@ -1757,7 +1716,6 @@ class RTSynthBuffer:
 
     def close(self) -> None:
         """Release the owned realtime synthesis buffer."""
-
         if not self._closed and self._owns_memory:
             lib.llsm_delete_rtsynth_buffer(self.ptr)
         if self._owned_options is not None:
@@ -1768,13 +1726,11 @@ class RTSynthBuffer:
     @property
     def latency(self) -> int:
         """Current output latency, in samples."""
-
         self._ensure_open()
         return int(lib.llsm_rtsynth_buffer_getlatency(self.ptr))
 
     def clear(self) -> None:
         """Reset the realtime synthesis buffer state."""
-
         self._ensure_open()
         lib.llsm_rtsynth_buffer_clear(self.ptr)
 
@@ -1783,7 +1739,6 @@ class RTSynthBuffer:
 
         Returns a dictionary with ``p``, ``ap`` and ``y`` arrays.
         """
-
         self._ensure_open()
         chunk_obj = chunk if isinstance(chunk, Chunk) else Chunk(_unwrap_chunk(chunk), owns_memory=False)
         nx = int(nx)
@@ -1824,7 +1779,7 @@ class Output:
         self._owns_memory = owns_memory
         self._closed = False
 
-    def __enter__(self) -> "Output":
+    def __enter__(self) -> Output:
         self._ensure_open()
         return self
 
@@ -1847,7 +1802,6 @@ class Output:
 
     def close(self) -> None:
         """Release the owned native output."""
-
         if not self._closed and self._owns_memory:
             lib.llsm_delete_output(self.ptr)
         self._closed = True
@@ -1863,38 +1817,32 @@ class Output:
     @property
     def y(self) -> np.ndarray:
         """Return the full synthesized waveform as a standalone NumPy array."""
-
         return self._copy_signal("y")
 
     @property
     def y_sin(self) -> np.ndarray:
         """Return the periodic component as a standalone NumPy array."""
-
         return self._copy_signal("y_sin")
 
     @property
     def y_noise(self) -> np.ndarray:
         """Return the noise component as a standalone NumPy array."""
-
         return self._copy_signal("y_noise")
 
     @property
     def ny(self) -> int:
         """Return the synthesized sample count."""
-
         self._ensure_open()
         return int(self.ptr.ny)
 
     @property
     def fs(self) -> float:
         """Return the synthesis sample rate."""
-
         self._ensure_open()
         return float(self.ptr.fs)
 
     def __array__(self, dtype=None) -> np.ndarray:
         """Convert the output to its default waveform array."""
-
         arr = self.y
         if dtype is not None:
             return arr.astype(dtype, copy=False)
@@ -1903,13 +1851,11 @@ class Output:
 
 def create_analysis_options() -> AnalysisOptions:
     """Create a default :class:`AnalysisOptions` instance."""
-
     return AnalysisOptions()
 
 
 def create_synthesis_options(fs: float) -> SynthesisOptions:
     """Create a default :class:`SynthesisOptions` instance."""
-
     return SynthesisOptions(fs=float(fs))
 
 
@@ -1918,7 +1864,6 @@ def _analyze_native(options, x: Iterable[float], fs: float, f0: Iterable[float],
 
     Most users should call :func:`analyze_chunk` instead.
     """
-
     options_ptr = _unwrap_analysis_options(options)
     x_arr = as_f32_array(x, "x")
     f0_arr = as_f32_array(f0, "f0")
@@ -1943,7 +1888,6 @@ def analyze_chunk(
     ``return_xap`` is true, the function also returns the aperiodic waveform
     component produced by the native analyzer.
     """
-
     ret = _analyze_native(options, x, fs, f0, return_xap=return_xap)
     if not return_xap:
         return Chunk(ret)
@@ -1956,7 +1900,6 @@ def _synthesize_native(options, chunk, return_numpy: bool = False):
 
     Most users should call :func:`synthesize_output` instead.
     """
-
     opt_ptr = _unwrap_synthesis_options(options)
     chunk_ptr = _unwrap_chunk(chunk)
     out = lib.llsm_synthesize(opt_ptr, chunk_ptr)
@@ -1969,7 +1912,6 @@ def _synthesize_native(options, chunk, return_numpy: bool = False):
 
 def synthesize(options: SynthesisOptions | Any, chunk: Chunk | Any) -> Output:
     """Synthesize audio from a chunk into an :class:`Output` object."""
-
     use_l1 = isinstance(chunk, Layer1Features)
     if isinstance(options, SynthesisOptions):
         old_use_l1 = int(options.use_l1)
@@ -1996,7 +1938,6 @@ def analyze(
     options: AnalysisOptions | Any, x: Iterable[float], fs: float, f0: Iterable[float], return_xap: bool = False
 ) -> Layer0Features | tuple[Layer0Features, np.ndarray]:
     """Analyze audio into a :class:`Layer0Features` container."""
-
     ret = analyze_chunk(options, x, fs, f0, return_xap=return_xap)
     if not return_xap:
         return Layer0Features(ret)
@@ -2006,7 +1947,6 @@ def analyze(
 
 def to_layer1(features: Layer0Features | Chunk | Any, nfft: int) -> Layer1Features:
     """Derive a layer-1 feature container from layer-0 features."""
-
     ptr = _copy_chunk_ptr(_unwrap_chunk(features))
     lib.llsm_chunk_tolayer1(ptr, int(nfft))
     return Layer1Features(ptr)
@@ -2014,7 +1954,6 @@ def to_layer1(features: Layer0Features | Chunk | Any, nfft: int) -> Layer1Featur
 
 def to_layer0(features: Layer1Features | Chunk | Any) -> Layer0Features:
     """Rebuild a layer-0 feature container from layer-1 features."""
-
     ptr = _copy_chunk_ptr(_unwrap_chunk(features))
     lib.llsm_chunk_tolayer0(ptr)
     return Layer0Features(ptr)
@@ -2022,26 +1961,22 @@ def to_layer0(features: Layer1Features | Chunk | Any) -> Layer0Features:
 
 def create_coder(conf_or_chunk, order_spec: int = 64, order_bap: int = 5) -> Coder:
     """Create a :class:`Coder` for a configuration or chunk."""
-
     return Coder(conf_or_chunk, order_spec=order_spec, order_bap=order_bap)
 
 
 def create_rtsynth_buffer(options, conf_or_chunk, capacity_samples: int = 4096) -> RTSynthBuffer:
     """Create a :class:`RTSynthBuffer` for realtime synthesis."""
-
     return RTSynthBuffer(options, conf_or_chunk, capacity_samples=capacity_samples)
 
 
 def warp_frequency(fmin: float, fmax: float, n: int, warp_const: float) -> np.ndarray:
     """Compute a warped frequency axis."""
-
     out_ptr = lib.llsm_warp_frequency(float(fmin), float(fmax), int(n), float(warp_const))
     return copy_fp_ptr(out_ptr, int(n), free_after=True)
 
 
 def spectral_mean(spectrum: Iterable[float], fnyq: float, freq_axis: Iterable[float]) -> np.ndarray:
     """Compute spectral means over a target frequency axis."""
-
     spec_arr = as_f32_array(spectrum, "spectrum")
     freq_arr = as_f32_array(freq_axis, "freq_axis")
     out_ptr = lib.llsm_spectral_mean(
@@ -2056,7 +1991,6 @@ def spectral_mean(spectrum: Iterable[float], fnyq: float, freq_axis: Iterable[fl
 
 def spectrum_from_envelope(freq_axis: Iterable[float], env: Iterable[float], nspec: int, fnyq: float) -> np.ndarray:
     """Resample an envelope defined on ``freq_axis`` to an FFT spectrum grid."""
-
     freq_arr = as_f32_array(freq_axis, "freq_axis")
     env_arr = as_f32_array(env, "env")
     if freq_arr.size != env_arr.size:
@@ -2082,7 +2016,6 @@ def harmonic_analysis(
     pad_value: float = 0.0,
 ) -> dict[str, np.ndarray]:
     """Run batch harmonic analysis and return dense result matrices."""
-
     x_arr = as_f32_array(x, "x")
     f0_arr = as_f32_array(f0, "f0")
     nfrm = int(f0_arr.size)
@@ -2118,7 +2051,6 @@ def synthesize_harmonic_frame(
     ampl: Iterable[float], phse: Iterable[float], f0: float, nx: int, use_iczt: bool = False
 ) -> np.ndarray:
     """Synthesize one harmonic frame directly into a waveform segment."""
-
     ampl_arr = as_f32_array(ampl, "ampl")
     phse_arr = as_f32_array(phse, "phse")
     if ampl_arr.size != phse_arr.size:
@@ -2134,9 +2066,8 @@ def synthesize_harmonic_frame(
     return copy_fp_ptr(out_ptr, int(nx), free_after=True)
 
 
-def qifft(magn: Iterable[float], k: int) -> Tuple[float, float]:
+def qifft(magn: Iterable[float], k: int) -> tuple[float, float]:
     """Quadratically interpolate one spectral peak around bin ``k``."""
-
     magn_arr = as_f32_array(magn, "magn")
     f = ffi.new("FP_TYPE *")
     v = lib.cig_qifft(ffi.from_buffer("FP_TYPE[]", magn_arr), int(k), f)
@@ -2145,7 +2076,6 @@ def qifft(magn: Iterable[float], k: int) -> Tuple[float, float]:
 
 def spec2env(S: Iterable[float], nfft: int, f0_ratio: float, nhar: int, Cout: Iterable[float] | None = None):
     """Estimate a smooth spectral envelope from a magnitude spectrum."""
-
     s_arr = as_f32_array(S, "S")
     cout_ptr = ffi.NULL
     if Cout is not None:
@@ -2159,13 +2089,11 @@ def spec2env(S: Iterable[float], nfft: int, f0_ratio: float, nhar: int, Cout: It
 
 def lfmodel_from_rd(rd: float, T0: float, Ee: float):
     """Create an LF glottal model from Rd and period parameters."""
-
     return lib.cig_lfmodel_from_rd(float(rd), float(T0), float(Ee))
 
 
 def lfmodel_spectrum(model, freq: Iterable[float], return_phase: bool = False):
     """Evaluate the LF glottal model spectrum on a frequency axis."""
-
     freq_arr = as_f32_array(freq, "freq")
     phase_ptr = ffi.new("FP_TYPE[]", freq_arr.size) if return_phase else ffi.NULL
     out = lib.cig_lfmodel_spectrum(model, ffi.from_buffer("FP_TYPE[]", freq_arr), freq_arr.size, phase_ptr)
@@ -2178,13 +2106,11 @@ def lfmodel_spectrum(model, freq: Iterable[float], return_phase: bool = False):
 
 def lfmodel_period(model, fs: int, n: int):
     """Render one LF glottal period to a waveform array."""
-
     out = lib.cig_lfmodel_period(model, int(fs), int(n))
     return copy_fp_ptr(out, int(n), free_after=True)
 
 
 def ifdetector_estimate(ifd, x: Iterable[float]) -> float:
     """Estimate instantaneous frequency related statistics for ``x``."""
-
     x_arr = as_f32_array(x, "x")
     return float(lib.cig_ifdetector_estimate(ifd, ffi.from_buffer("FP_TYPE[]", x_arr), x_arr.size))

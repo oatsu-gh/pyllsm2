@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from typing import Any, Iterable, Literal, overload
+from collections.abc import Iterable
+from typing import Any, Literal, overload
 
 import numpy as np
 from numpy.typing import NDArray
-
 
 FloatArray1D = NDArray[np.float32]
 FloatArray2D = NDArray[np.float32]

@@ -1,9 +1,8 @@
 from __future__ import annotations
 
 import numpy as np
-import pytest
-
 import pyllsm2 as m
+import pytest
 
 
 def test_analysis_options_support_init_kwargs_and_chanfreq_view() -> None:

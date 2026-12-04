@@ -3,7 +3,12 @@ from __future__ import annotations
 import numpy as np
 
 from tests._audio_utils import dominant_frequency_hz, write_audio_output
-from tests.learning._tone_cases import make_layer0_tone, make_manual_layer1_tone, make_seeded_layer1_tone, render_chunk
+from tests.learning._tone_cases import (
+    make_layer0_tone,
+    make_manual_layer1_tone,
+    make_seeded_layer1_tone,
+    render_chunk,
+)
 
 
 def _stable_tail(y: np.ndarray) -> np.ndarray:

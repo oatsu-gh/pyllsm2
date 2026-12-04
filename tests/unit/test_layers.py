@@ -1,9 +1,8 @@
 from __future__ import annotations
 
 import numpy as np
-import pytest
-
 import pyllsm2 as m
+import pytest
 
 from tests._sample_data import mask_from_lengths, sample_layer0_arrays, sample_layer1_arrays
 

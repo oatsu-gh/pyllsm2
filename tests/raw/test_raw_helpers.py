@@ -1,9 +1,8 @@
 from __future__ import annotations
 
 import numpy as np
-import pytest
-
 import pyllsm2 as m
+import pytest
 
 
 def test_raw_array_helpers_cast_dtype_and_make_contiguous() -> None:

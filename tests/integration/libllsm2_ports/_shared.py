@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import numpy as np
-
 import pyllsm2 as m
 
 from tests._libllsm2_port_utils import (

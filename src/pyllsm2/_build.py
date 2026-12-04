@@ -1,8 +1,7 @@
-from pathlib import Path
 import platform
+from pathlib import Path
 
 from cffi import FFI
-
 
 ffibuilder = FFI()
 

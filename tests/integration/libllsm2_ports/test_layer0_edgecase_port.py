@@ -1,10 +1,15 @@
 from __future__ import annotations
 
 import numpy as np
-
 import pyllsm2 as m
 
-from ._shared import raw_analyze_chunk, python_analysis_pair, raw_analysis_pair, raw_output, write_test_output
+from ._shared import (
+    python_analysis_pair,
+    raw_analysis_pair,
+    raw_analyze_chunk,
+    raw_output,
+    write_test_output,
+)
 
 
 def test_layer0_edgecase_python_api() -> None:

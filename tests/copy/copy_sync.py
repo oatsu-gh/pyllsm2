@@ -1,6 +1,7 @@
 import numpy as np
 import parselmouth as pm
 
+
 def extract_f0_parselmouth(
     x: np.ndarray,
     sampling_rate: int,

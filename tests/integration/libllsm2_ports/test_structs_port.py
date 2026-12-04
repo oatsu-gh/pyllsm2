@@ -3,7 +3,6 @@ from __future__ import annotations
 import math
 
 import numpy as np
-
 import pyllsm2 as m
 
 from ._shared import approx, ffi, lib
