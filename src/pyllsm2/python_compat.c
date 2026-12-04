@@ -17,6 +17,15 @@
  * current Python API. Legacy copy/export helpers tied to the pre-ndarray
  * compatibility layer are retired here instead of being kept half-working. */
 
+/* Copy caller input before a refresh_*_view call frees the chunk's shared
+ * buffers: Python setters may pass NumPy views that alias those buffers. */
+static void* llsm_py_dup(const void* src, size_t nbytes) {
+  void* ret = malloc(nbytes > 0 ? nbytes : 1);
+  if(ret != NULL && nbytes > 0)
+    memcpy(ret, src, nbytes);
+  return ret;
+}
+
 static int llsm_py_conf_nfrm(llsm_chunk* chunk) {
   if(chunk == NULL || chunk->conf == NULL)
     return -1;
@@ -392,10 +401,17 @@ int llsm_py_chunk_frame_set_hm(
   if(nhar > 0 && (ampl == NULL || phse == NULL))
     return -6;
   if(chunk->py_hm_ampl == NULL || nhar > chunk->py_hm_max_nhar) {
+    size_t nbytes = (size_t)nhar * sizeof(FP_TYPE);
+    FP_TYPE* ampl_copy = (FP_TYPE*)llsm_py_dup(ampl, nhar > 0 ? nbytes : 0);
+    FP_TYPE* phse_copy = (FP_TYPE*)llsm_py_dup(phse, nhar > 0 ? nbytes : 0);
     int target_nhar = nhar > chunk->py_hm_max_nhar ? nhar : chunk->py_hm_max_nhar;
-    int rc = llsm_py_chunk_refresh_harmonics_view(chunk, target_nhar);
-    if(rc != 0)
-      return rc;
+    int rc = ampl_copy == NULL || phse_copy == NULL ? -5 :
+      llsm_py_chunk_refresh_harmonics_view(chunk, target_nhar);
+    if(rc == 0)
+      rc = llsm_py_chunk_frame_set_hm(chunk, frame_idx, ampl_copy, phse_copy, nhar);
+    free(ampl_copy);
+    free(phse_copy);
+    return rc;
   }
   llsm_container* frame = chunk->frames != NULL ? chunk->frames[frame_idx] : NULL;
   llsm_hmframe* hm = frame != NULL ? (llsm_hmframe*)llsm_container_get(frame, LLSM_FRAME_HM) : NULL;
@@ -416,6 +432,9 @@ int llsm_py_chunk_frame_set_hm(
 }
 
 
+static int llsm_py_chunk_fill_harmonics_matrix(
+    llsm_chunk* chunk, FP_TYPE* src_ampl, FP_TYPE* src_phse, int* src_nhar, int nfrm, int max_nhar);
+
 int llsm_py_chunk_set_harmonics_matrix(
     llsm_chunk* chunk,
     FP_TYPE* src_ampl,
@@ -428,12 +447,35 @@ int llsm_py_chunk_set_harmonics_matrix(
     return -1;
   if(nfrm != conf_nfrm || max_nhar < 0)
     return -2;
-  if(llsm_py_chunk_refresh_harmonics_view(chunk, max_nhar) != 0)
-    return -6;
+  for(int i = 0; i < nfrm; i++)
+    if(src_nhar[i] < 0 || src_nhar[i] > max_nhar)
+      return -3;
+  size_t mat_bytes = (size_t)nfrm * (size_t)max_nhar * sizeof(FP_TYPE);
+  FP_TYPE* ampl_copy = (FP_TYPE*)llsm_py_dup(src_ampl, mat_bytes);
+  FP_TYPE* phse_copy = (FP_TYPE*)llsm_py_dup(src_phse, mat_bytes);
+  int* nhar_copy = (int*)llsm_py_dup(src_nhar, (size_t)nfrm * sizeof(int));
+  int rc = 0;
+  if(ampl_copy == NULL || phse_copy == NULL || nhar_copy == NULL)
+    rc = -5;
+  else if(llsm_py_chunk_refresh_harmonics_view(chunk, max_nhar) != 0)
+    rc = -6;
+  else
+    rc = llsm_py_chunk_fill_harmonics_matrix(chunk, ampl_copy, phse_copy, nhar_copy, nfrm, max_nhar);
+  free(ampl_copy);
+  free(phse_copy);
+  free(nhar_copy);
+  return rc;
+}
+
+static int llsm_py_chunk_fill_harmonics_matrix(
+    llsm_chunk* chunk,
+    FP_TYPE* src_ampl,
+    FP_TYPE* src_phse,
+    int* src_nhar,
+    int nfrm,
+    int max_nhar) {
   for(int i = 0; i < nfrm; i++) {
     int nhar = src_nhar[i];
-    if(nhar < 0 || nhar > max_nhar)
-      return -3;
     llsm_container* frame = llsm_py_frame_at(chunk, i);
     llsm_hmframe* hm = frame != NULL ? (llsm_hmframe*)llsm_container_get(frame, LLSM_FRAME_HM) : NULL;
     if(hm == NULL)
@@ -562,6 +604,9 @@ int llsm_py_chunk_fill_vector_lengths(llsm_chunk* chunk, int member_idx, int* ds
 }
 
 
+static int llsm_py_chunk_fill_vector_matrix(
+    llsm_chunk* chunk, int member_idx, FP_TYPE* src, int* src_len, int nfrm, int max_len);
+
 int llsm_py_chunk_set_vector_matrix(
     llsm_chunk* chunk,
     int member_idx,
@@ -574,9 +619,25 @@ int llsm_py_chunk_set_vector_matrix(
     return -1;
   if(conf_nfrm != nfrm || max_len < 0)
     return -2;
-  if((member_idx == LLSM_FRAME_VTMAGN || member_idx == LLSM_FRAME_VSPHSE) &&
-     llsm_py_chunk_refresh_vector_view(chunk, member_idx, max_len) != 0)
-    return -5;
+  if(member_idx == LLSM_FRAME_VTMAGN || member_idx == LLSM_FRAME_VSPHSE) {
+    FP_TYPE* src_copy = (FP_TYPE*)llsm_py_dup(src, (size_t)nfrm * (size_t)max_len * sizeof(FP_TYPE));
+    int* len_copy = (int*)llsm_py_dup(src_len, (size_t)nfrm * sizeof(int));
+    int rc = 0;
+    if(src_copy == NULL || len_copy == NULL)
+      rc = -4;
+    else if(llsm_py_chunk_refresh_vector_view(chunk, member_idx, max_len) != 0)
+      rc = -5;
+    else
+      rc = llsm_py_chunk_fill_vector_matrix(chunk, member_idx, src_copy, len_copy, nfrm, max_len);
+    free(src_copy);
+    free(len_copy);
+    return rc;
+  }
+  return llsm_py_chunk_fill_vector_matrix(chunk, member_idx, src, src_len, nfrm, max_len);
+}
+
+static int llsm_py_chunk_fill_vector_matrix(
+    llsm_chunk* chunk, int member_idx, FP_TYPE* src, int* src_len, int nfrm, int max_len) {
   for(int i = 0; i < nfrm; i++) {
     int len_i = src_len[i];
     if(len_i < 0 || len_i > max_len)

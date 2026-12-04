@@ -6,6 +6,46 @@ from cffi import FFI
 
 ffibuilder = FFI()
 
+# Functions defined in python_compat.c. They are declared in both the cdef and the
+# C source so that the generated module compiles under C99 (no implicit declarations).
+COMPAT_DECLS = r"""
+int llsm_py_aoptions_resize_nchannel(llsm_aoptions* options, int nchannel);
+int llsm_py_aoptions_set_chanfreq(llsm_aoptions* options, FP_TYPE* src, int nfreq);
+int llsm_py_chunk_nfrm(llsm_chunk* chunk);
+int llsm_py_chunk_fill_nhar(llsm_chunk* chunk, int* dst, int nfrm);
+int llsm_py_chunk_set_f0(llsm_chunk* chunk, FP_TYPE* src, int nfrm);
+int llsm_py_chunk_frame_set_hm(
+  llsm_chunk* chunk, int frame_idx, FP_TYPE* ampl, FP_TYPE* phse, int nhar);
+int llsm_py_chunk_set_harmonics_matrix(
+  llsm_chunk* chunk, FP_TYPE* src_ampl, FP_TYPE* src_phse, int* src_nhar,
+  int nfrm, int max_nhar);
+int llsm_py_chunk_clear_member_mask(
+  llsm_chunk* chunk, int member_idx, unsigned char* mask, int nmask);
+int llsm_py_chunk_enable_pbp_mask(
+  llsm_chunk* chunk, unsigned char* mask, int nmask, int clear_hm);
+int llsm_py_chunk_get_scalar(
+  llsm_chunk* chunk, int member_idx, double default_value, FP_TYPE* dst, int nfrm);
+int llsm_py_chunk_set_scalar(llsm_chunk* chunk, int member_idx, FP_TYPE* src, int nfrm);
+int llsm_py_chunk_fill_vector_lengths(llsm_chunk* chunk, int member_idx, int* dst, int nfrm);
+int llsm_py_chunk_set_vector_matrix(
+  llsm_chunk* chunk, int member_idx, FP_TYPE* src, int* src_len, int nfrm, int max_len);
+int llsm_py_chunk_refresh_f0_view(llsm_chunk* chunk);
+int llsm_py_chunk_refresh_rd_view(llsm_chunk* chunk);
+int llsm_py_chunk_refresh_harmonics_view(llsm_chunk* chunk, int max_nhar);
+int llsm_py_chunk_refresh_vector_view(llsm_chunk* chunk, int member_idx, int max_len);
+int llsm_py_chunk_pitch_shift_layer1(
+  llsm_chunk* chunk, double ratio, int compensate_vtmagn_db, int clear_harmonics);
+int llsm_py_harmonic_analysis_matrix(
+  FP_TYPE* x, int nx, double fs, FP_TYPE* f0, int nfrm, double thop,
+  double rel_winsize, int maxnhar, int method, double pad_value,
+  FP_TYPE* dst_ampl, FP_TYPE* dst_phse, int* dst_nhar, int dst_max_nhar);
+int llsm_py_coder_reconstruct_chunk(
+  llsm_coder* coder, llsm_chunk* src, llsm_chunk* dst0, llsm_chunk* dst1);
+int llsm_py_rtsynth_render_chunk_decomposed(
+  llsm_rtsynth_buffer* rt, llsm_chunk* chunk, FP_TYPE* dst_p, FP_TYPE* dst_ap,
+  int nx, int trim_latency, int* dst_ny);
+"""
+
 CDEF = r"""
 typedef float FP_TYPE;
 
@@ -279,44 +319,9 @@ FP_TYPE* cig_filterbank_spectrum(filterbank* fbank, FP_TYPE* S, int nfft, int fs
 void llsm_py_container_attach(llsm_container* dst, int index, void* ptr,
   llsm_fdestructor dtor, llsm_fcopy copyctor);
 void llsm_py_free(void* p);
-int llsm_py_aoptions_resize_nchannel(llsm_aoptions* options, int nchannel);
-int llsm_py_aoptions_set_chanfreq(llsm_aoptions* options, FP_TYPE* src, int nfreq);
-int llsm_py_chunk_nfrm(llsm_chunk* chunk);
-int llsm_py_chunk_fill_nhar(llsm_chunk* chunk, int* dst, int nfrm);
-int llsm_py_chunk_set_f0(llsm_chunk* chunk, FP_TYPE* src, int nfrm);
-int llsm_py_chunk_frame_set_hm(
-  llsm_chunk* chunk, int frame_idx, FP_TYPE* ampl, FP_TYPE* phse, int nhar);
-int llsm_py_chunk_set_harmonics_matrix(
-  llsm_chunk* chunk, FP_TYPE* src_ampl, FP_TYPE* src_phse, int* src_nhar,
-  int nfrm, int max_nhar);
-int llsm_py_chunk_clear_member_mask(
-  llsm_chunk* chunk, int member_idx, unsigned char* mask, int nmask);
-int llsm_py_chunk_enable_pbp_mask(
-  llsm_chunk* chunk, unsigned char* mask, int nmask, int clear_hm);
-int llsm_py_chunk_get_scalar(
-  llsm_chunk* chunk, int member_idx, double default_value, FP_TYPE* dst, int nfrm);
-int llsm_py_chunk_set_scalar(llsm_chunk* chunk, int member_idx, FP_TYPE* src, int nfrm);
-int llsm_py_chunk_fill_vector_lengths(llsm_chunk* chunk, int member_idx, int* dst, int nfrm);
-int llsm_py_chunk_set_vector_matrix(
-  llsm_chunk* chunk, int member_idx, FP_TYPE* src, int* src_len, int nfrm, int max_len);
-int llsm_py_chunk_refresh_f0_view(llsm_chunk* chunk);
-int llsm_py_chunk_refresh_rd_view(llsm_chunk* chunk);
-int llsm_py_chunk_refresh_harmonics_view(llsm_chunk* chunk, int max_nhar);
-int llsm_py_chunk_refresh_vector_view(llsm_chunk* chunk, int member_idx, int max_len);
-int llsm_py_chunk_pitch_shift_layer1(
-  llsm_chunk* chunk, double ratio, int compensate_vtmagn_db, int clear_harmonics);
-int llsm_py_harmonic_analysis_matrix(
-  FP_TYPE* x, int nx, double fs, FP_TYPE* f0, int nfrm, double thop,
-  double rel_winsize, int maxnhar, int method, double pad_value,
-  FP_TYPE* dst_ampl, FP_TYPE* dst_phse, int* dst_nhar, int dst_max_nhar);
-int llsm_py_coder_reconstruct_chunk(
-  llsm_coder* coder, llsm_chunk* src, llsm_chunk* dst0, llsm_chunk* dst1);
-int llsm_py_rtsynth_render_chunk_decomposed(
-  llsm_rtsynth_buffer* rt, llsm_chunk* chunk, FP_TYPE* dst_p, FP_TYPE* dst_ap,
-  int nx, int trim_latency, int* dst_ny);
 """
 
-ffibuilder.cdef(CDEF)
+ffibuilder.cdef(CDEF + COMPAT_DECLS)
 
 _libllsm2_candidates = [
     Path("vendor") / "libllsm2",
@@ -375,7 +380,9 @@ ffibuilder.set_source(
     #include "llsmrt.h"
     #include "llsmutils.h"
     #include <ciglet/ciglet.h>
-
+    """
+    + COMPAT_DECLS
+    + r"""
     void llsm_py_container_attach(llsm_container* dst, int index, void* ptr,
       llsm_fdestructor dtor, llsm_fcopy copyctor) {
       llsm_container_attach_(dst, index, ptr, dtor, copyctor);
