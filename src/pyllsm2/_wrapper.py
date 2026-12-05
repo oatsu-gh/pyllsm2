@@ -22,10 +22,12 @@ type CData = Any  # opaque cffi pointer (cffi ships no type stubs)
 FP_DTYPE = np.float32
 FloatArray1D = NDArray[np.float32]
 FloatArray2D = NDArray[np.float32]
+FloatArray3D = NDArray[np.float32]
 IntArray1D = NDArray[np.int32]
 _LLSM_FRAME_F0 = 0
 _LLSM_FRAME_HM = 1
 _LLSM_FRAME_NM = 2
+_LLSM_FRAME_PSDRES = 3
 _LLSM_FRAME_PBPSYN = 9
 _LLSM_FRAME_RD = 10
 _LLSM_FRAME_VTMAGN = 11
@@ -372,6 +374,139 @@ def _chunk_set_vector_matrix(
         raise RuntimeError(f'llsm_py_chunk_set_vector_matrix failed with code {rc}')
 
 
+# LOG2IN(LOGRESBIAS) in libllsm2/constants.h: a PSDRES value that adds 0 dB at synthesis.
+_PSDRES_NEUTRAL = 0.375 / 2.3025851 * 10.0
+
+
+def _chunk_nm_frames(ptr: CData) -> tuple[list[CData], int, int]:
+    """Return per-frame ``llsm_nmframe*`` plus ``(npsd, nchannel)`` from the chunk conf.
+
+    Raises ``ValueError`` if a frame has no noise-model member; the wrapper never
+    allocates one implicitly because every chunk created by libllsm2 already has it.
+    """
+    npsd = _chunk_conf_int(ptr, _LLSM_CONF_NPSD)
+    nchannel = _chunk_conf_int(ptr, _LLSM_CONF_NCHANNEL)
+    nms = []
+    for i in range(_chunk_nfrm(ptr)):
+        frame = ptr.frames[i]
+        raw = lib.llsm_container_get(frame, _LLSM_FRAME_NM) if frame != ffi.NULL else ffi.NULL
+        if raw == ffi.NULL:
+            raise ValueError(f'frame {i} has no noise model (LLSM_FRAME_NM)')
+        nm = ffi.cast('llsm_nmframe*', raw)
+        if int(nm.npsd) != npsd or int(nm.nchannel) != nchannel:
+            raise RuntimeError(f'frame {i} noise model size differs from chunk conf')
+        nms.append(nm)
+    return nms, npsd, nchannel
+
+
+def _f32_from_ptr(ptr: CData, n: int) -> FloatArray1D:
+    """Read-only view of ``n`` native floats; callers must copy before returning it."""
+    return np.frombuffer(ffi.buffer(ptr, n * ffi.sizeof('FP_TYPE')), dtype=FP_DTYPE)
+
+
+def _noise_input(values: np.ndarray, shape: tuple[int, ...], name: str) -> np.ndarray:
+    arr = np.ascontiguousarray(values, dtype=FP_DTYPE)
+    if arr.shape != shape:
+        raise ValueError(f'{name} shape mismatch: expected {shape}, got {arr.shape}')
+    return arr
+
+
+def _eenv_width(ptr: CData, nms: list[CData]) -> int:
+    width = _chunk_conf_int(ptr, _LLSM_CONF_MAXNHAR_E)
+    for nm in nms:
+        for c in range(int(nm.nchannel)):
+            width = max(width, int(nm.eenv[c].nhar))
+    return width
+
+
+def _chunk_get_noise(ptr: CData, name: str) -> np.ndarray:
+    """Copy ``psd``/``edc`` (2-D) or ``eenv_ampl``/``eenv_phse`` (3-D) out of the chunk."""
+    nms, npsd, nchannel = _chunk_nm_frames(ptr)
+    if name in ('psd', 'edc'):
+        n = npsd if name == 'psd' else nchannel
+        out = np.zeros((len(nms), n), dtype=FP_DTYPE)
+        for i, nm in enumerate(nms):
+            if n > 0:
+                out[i] = _f32_from_ptr(getattr(nm, name), n)
+        return out
+    field = name.removeprefix('eenv_')
+    out = np.zeros((len(nms), nchannel, _eenv_width(ptr, nms)), dtype=FP_DTYPE)
+    for i, nm in enumerate(nms):
+        for c in range(nchannel):
+            hm = nm.eenv[c]
+            if hm.nhar > 0:
+                out[i, c, : hm.nhar] = _f32_from_ptr(getattr(hm, field), int(hm.nhar))
+    return out
+
+
+def _chunk_set_noise(ptr: CData, name: str, values: np.ndarray) -> None:
+    """Copy ``values`` into native noise-model buffers without changing any size.
+
+    ``psd``/``edc`` are copied in place into arrays owned by each ``llsm_nmframe``.
+    ``eenv_*`` keep each frame/channel ``nhar``: a temporary ``llsm_hmframe`` is filled
+    and deep-copied with ``llsm_copy_hmframe_inplace``, so no Python memory is aliased.
+    """
+    nms, npsd, nchannel = _chunk_nm_frames(ptr)
+    if name in ('psd', 'edc'):
+        n = npsd if name == 'psd' else nchannel
+        arr = _noise_input(values, (len(nms), n), name)
+        for i, nm in enumerate(nms):
+            ffi.memmove(getattr(nm, name), arr[i], n * ffi.sizeof('FP_TYPE'))
+        return
+    arr = _noise_input(values, (len(nms), nchannel, _eenv_width(ptr, nms)), name)
+    field = name.removeprefix('eenv_')
+    for i, nm in enumerate(nms):
+        for c in range(nchannel):
+            hm = nm.eenv[c]
+            n = int(hm.nhar)
+            if n <= 0:
+                continue
+            nbytes = n * ffi.sizeof('FP_TYPE')
+            tmp = lib.llsm_create_hmframe(n)
+            if tmp == ffi.NULL:
+                raise MemoryError('llsm_create_hmframe returned NULL')
+            try:
+                ffi.memmove(tmp.ampl, hm.ampl, nbytes)
+                ffi.memmove(tmp.phse, hm.phse, nbytes)
+                ffi.memmove(getattr(tmp, field), arr[i, c, :n], nbytes)
+                lib.llsm_copy_hmframe_inplace(hm, tmp)
+            finally:
+                lib.llsm_delete_hmframe(tmp)
+
+
+def _chunk_get_psdres(ptr: CData) -> FloatArray2D | None:
+    """Copy PSDRES rows; ``None`` if no frame has it, neutral rows where a frame lacks it."""
+    nfrm = _chunk_nfrm(ptr)
+    npsd = _chunk_conf_int(ptr, _LLSM_CONF_NPSD)
+    out = np.full((nfrm, npsd), _PSDRES_NEUTRAL, dtype=FP_DTYPE)
+    found = False
+    for i in range(nfrm):
+        frame = ptr.frames[i]
+        vec = lib.llsm_container_get(frame, _LLSM_FRAME_PSDRES) if frame != ffi.NULL else ffi.NULL
+        if vec == ffi.NULL:
+            continue
+        vec = ffi.cast('FP_TYPE*', vec)
+        if int(lib.llsm_fparray_length(vec)) != npsd:
+            raise RuntimeError(f'frame {i} PSDRES length differs from npsd={npsd}')
+        if npsd > 0:
+            out[i] = _f32_from_ptr(vec, npsd)
+        found = True
+    return out if found else None
+
+
+def _chunk_set_psdres(ptr: CData, values: np.ndarray | None) -> None:
+    """Attach a fresh owned fparray per frame, or remove PSDRES when ``values`` is ``None``."""
+    nfrm = _chunk_nfrm(ptr)
+    if values is None:
+        for i in range(nfrm):
+            if ptr.frames[i] != ffi.NULL:
+                lib.llsm_container_remove(ptr.frames[i], _LLSM_FRAME_PSDRES)
+        return
+    npsd = _chunk_conf_int(ptr, _LLSM_CONF_NPSD)
+    arr = _noise_input(values, (nfrm, npsd), 'psdres')
+    _chunk_set_vector_matrix(ptr, _LLSM_FRAME_PSDRES, arr)
+
+
 def _reshape_matrix_like(current: FloatArray2D, target: FloatArray2D) -> FloatArray2D:
     """Resize one dense matrix to match another while preserving overlap."""
     if current.shape == target.shape:
@@ -579,6 +714,51 @@ class _FeatureContainer:
     @f0.setter
     def f0(self, value: Iterable[float]) -> None:
         self._chunk.f0 = value
+
+    @property
+    def psd(self) -> FloatArray2D:
+        """Noise PSD in dB, shape ``(nfrm, npsd)``. Returns/accepts copies."""
+        return self._chunk.psd
+
+    @psd.setter
+    def psd(self, values: np.ndarray) -> None:
+        self._chunk.psd = values
+
+    @property
+    def edc(self) -> FloatArray2D:
+        """Noise-envelope DC, shape ``(nfrm, nchannel)``. Returns/accepts copies."""
+        return self._chunk.edc
+
+    @edc.setter
+    def edc(self, values: np.ndarray) -> None:
+        self._chunk.edc = values
+
+    @property
+    def eenv_ampl(self) -> FloatArray3D:
+        """Noise-envelope amplitudes, shape ``(nfrm, nchannel, maxnhar_e)``. See ``Chunk``."""
+        return self._chunk.eenv_ampl
+
+    @eenv_ampl.setter
+    def eenv_ampl(self, values: np.ndarray) -> None:
+        self._chunk.eenv_ampl = values
+
+    @property
+    def eenv_phse(self) -> FloatArray3D:
+        """Noise-envelope phases, shape ``(nfrm, nchannel, maxnhar_e)``. See ``Chunk``."""
+        return self._chunk.eenv_phse
+
+    @eenv_phse.setter
+    def eenv_phse(self, values: np.ndarray) -> None:
+        self._chunk.eenv_phse = values
+
+    @property
+    def psdres(self) -> FloatArray2D | None:
+        """Residual PSD, shape ``(nfrm, npsd)``, or ``None`` if absent. See ``Chunk``."""
+        return self._chunk.psdres
+
+    @psdres.setter
+    def psdres(self, values: np.ndarray | None) -> None:
+        self._chunk.psdres = values
 
     def close(self) -> None:
         self._chunk.close()
@@ -1424,6 +1604,69 @@ class Chunk:
         """Spectral width for layer-1 vocal-tract magnitude matrices."""
         self._ensure_open()
         return _chunk_conf_int(self.ptr, _LLSM_CONF_NSPEC, default=0)
+
+    @property
+    def psd(self) -> FloatArray2D:
+        """Noise PSD copy in dB, shape ``(nfrm, npsd)``; setter copies in (same shape)."""
+        self._ensure_open()
+        return _chunk_get_noise(self.ptr, 'psd')
+
+    @psd.setter
+    def psd(self, values: np.ndarray) -> None:
+        self._ensure_open()
+        _chunk_set_noise(self.ptr, 'psd', values)
+
+    @property
+    def edc(self) -> FloatArray2D:
+        """Noise-envelope DC copy, shape ``(nfrm, nchannel)``; setter copies in."""
+        self._ensure_open()
+        return _chunk_get_noise(self.ptr, 'edc')
+
+    @edc.setter
+    def edc(self, values: np.ndarray) -> None:
+        self._ensure_open()
+        _chunk_set_noise(self.ptr, 'edc', values)
+
+    @property
+    def eenv_ampl(self) -> FloatArray3D:
+        """Noise-envelope harmonic amplitudes, shape ``(nfrm, nchannel, maxnhar_e)``.
+
+        Channels with fewer harmonics are zero-padded. The setter keeps each
+        frame/channel harmonic count and copies only that many values in.
+        """
+        self._ensure_open()
+        return _chunk_get_noise(self.ptr, 'eenv_ampl')
+
+    @eenv_ampl.setter
+    def eenv_ampl(self, values: np.ndarray) -> None:
+        self._ensure_open()
+        _chunk_set_noise(self.ptr, 'eenv_ampl', values)
+
+    @property
+    def eenv_phse(self) -> FloatArray3D:
+        """Noise-envelope harmonic phases; layout and semantics match ``eenv_ampl``."""
+        self._ensure_open()
+        return _chunk_get_noise(self.ptr, 'eenv_phse')
+
+    @eenv_phse.setter
+    def eenv_phse(self, values: np.ndarray) -> None:
+        self._ensure_open()
+        _chunk_set_noise(self.ptr, 'eenv_phse', values)
+
+    @property
+    def psdres(self) -> FloatArray2D | None:
+        """Residual PSD copy, shape ``(nfrm, npsd)``, or ``None`` if absent.
+
+        Frames without the member read as the neutral value (0 dB effect).
+        Assigning ``None`` removes the member from every frame.
+        """
+        self._ensure_open()
+        return _chunk_get_psdres(self.ptr)
+
+    @psdres.setter
+    def psdres(self, values: np.ndarray | None) -> None:
+        self._ensure_open()
+        _chunk_set_psdres(self.ptr, values)
 
     def frame_f0(self) -> FloatArray1D:
         """Return the frame-wise F0 track with shape ``(nfrm,)``."""

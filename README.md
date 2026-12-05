@@ -214,6 +214,20 @@ Array shapes and axis meanings:
 - `layer1.vsphse`: shape `(nfrm, max_nhar)`; axis 1 is source-harmonic index
 - `layer1.vsphse_lengths`: shape `(nfrm,)`; axis 0 is frame index over time
 
+### Noise model
+
+`Layer0Features`, `Layer1Features` and `Chunk` expose the noise model as
+`float32` arrays. Getters return copies and setters copy into native memory;
+sizes (`npsd`, `nchannel`, per-frame `nhar`) never change.
+
+- `feat.psd`: shape `(nfrm, npsd)`; noise PSD in dB (`-120` by default in new chunks)
+- `feat.edc`: shape `(nfrm, nchannel)`; noise-envelope DC per channel
+- `feat.eenv_ampl`, `feat.eenv_phse`: shape `(nfrm, nchannel, maxnhar_e)`; zero-padded
+  on read, and each frame/channel keeps its own `nhar` on write
+- `feat.psdres`: shape `(nfrm, npsd)` or `None`; assigning `None` removes it
+
+Wrong shapes raise `ValueError`, as do frames without a noise-model member.
+
 ### Advanced chunk API
 
 `Chunk` remains available for advanced or low-level workflows, but it is no longer
@@ -229,6 +243,7 @@ properties instead of mixed member-style access:
 - `Chunk.allocate_layer1(nfrm, fs=..., nspec=..., max_nhar=...)`
 - `chunk.f0`, `chunk.ampl`, `chunk.phse`, `chunk.nhar`
 - `chunk.rd`, `chunk.vtmagn`, `chunk.vsphse`, `chunk.vsphse_lengths`
+- `chunk.psd`, `chunk.edc`, `chunk.eenv_ampl`, `chunk.eenv_phse`, `chunk.psdres`
 
 ## Raw API
 
