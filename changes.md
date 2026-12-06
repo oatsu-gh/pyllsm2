@@ -23,7 +23,7 @@
 | `llsm_coder_decode_layer0` のメモリリーク修正 (libllsm2 #12) | 65e2129 | なし |
 | `llsm_chunk_phasepropagate`: 位相を double で累積して wrap (bullets1234/libllsm2) | 0808776 | ⚠ 長い chunk の合成音 (位相誤差が減る) |
 | 雑音を 20000 sample テンプレートのループでなく全長生成 (bullets1234/libllsm2) | d9d5895 | ⚠ 雑音成分 (同じ seed でも別の波形、周期性が消える、合成が約 5 % 遅くなる) |
-| `llsm_synthesize_harmonics` (layer-1 経路) のフレーム位置 `i * thop * fs` を切り捨てでなく round | (this) | ⚠ layer-1 経路の合成音 (従来は float 丸め次第でフレームが 1 sample 前にずれた。strict ビルドで約 23 % のフレーム、fast ビルドでも `float32(thop) * fs` が整数をわずかに下回る設定で全フレーム。strict/fast 間 SNR 18.6 → 87 dB) |
+| `llsm_synthesize_harmonics` (layer-1 経路) のフレーム位置 `i * thop * fs` を切り捨てでなく round | f905ec6 | ⚠ layer-1 経路の合成音 (従来は float 丸め次第でフレームが 1 sample 前にずれた。strict ビルドで約 23 % のフレーム、fast ビルドでも `float32(thop) * fs` が整数をわずかに下回る設定で全フレーム。strict/fast 間 SNR 18.6 → 87 dB) |
 
 ## vendor/libllsm2 の本家 (Sleepwalking/libllsm2 d18cdf0) との違い
 
