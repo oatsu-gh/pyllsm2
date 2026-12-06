@@ -5,7 +5,7 @@ Local changes to the vendored sources. Everything else matches upstream.
 - libllsm2: https://github.com/Sleepwalking/libllsm2 (commit d18cdf0)
 - ciglet: https://github.com/Dreamtonics/ciglet (commit 3cea4ef)
 
-Bug fixes are marked with `/* pyllsm2 fix: <issue URL> */`.
+Bug fixes are marked with `/* pyllsm2 fix: <issue URL or source> */`.
 Python binding changes are marked with `/* pyllsm2 modification: ... */`.
 
 ## Bug fixes
