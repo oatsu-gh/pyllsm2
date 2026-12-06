@@ -10,9 +10,10 @@ Python binding changes are marked with `/* pyllsm2 modification: ... */`.
 
 ## Bug fixes
 
-| File | Change | Upstream issue |
+| File | Change | Upstream issue / source |
 | --- | --- | --- |
 | `libllsm2/coder.c` | `llsm_coder_decode_layer0`: `free(vsphse)` (memory leak) | https://github.com/Sleepwalking/libllsm2/issues/12 |
+| `libllsm2/layer0.c` | `llsm_chunk_phasepropagate`: accumulate phase in double and wrap to [-pi, pi] (float precision loss on long chunks) | from bullets1234/libllsm2 181d74e |
 | `libllsm2/external/ciglet/ciglet.c` | `cig_spec2env`: clamp `top` to >= 1 (out-of-bounds read when `nhar <= 2`) | https://github.com/Sleepwalking/ciglet/issues/4 |
 
 ## Python binding changes

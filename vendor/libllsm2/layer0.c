@@ -696,11 +696,17 @@ void llsm_chunk_phasepropagate(llsm_chunk* dst, int sign) {
   FP_TYPE* f0 = llsm_chunk_getf0(dst, & nfrm);
   FP_TYPE* thop = llsm_container_get(dst -> conf, LLSM_CONF_THOP);
   if(thop == NULL || f0 == NULL) return;
-  FP_TYPE* delta_phase = cumsum(f0, nfrm);
+  /* pyllsm2 fix: from bullets1234/libllsm2 181d74e
+   * Accumulate the phase in double and wrap it to [-pi, pi] before the float
+   * cast; a float cumsum loses precision on long chunks, and the error is
+   * multiplied by the harmonic index in llsm_frame_phaseshift. */
+  double factor = (double)(*thop) * sign * 2.0 * M_PI;
+  double accum = 0.0;
   for(int i = 0; i < nfrm; i ++) {
-    delta_phase[i] *= *thop * sign * 2.0 * M_PI;
-    llsm_frame_phaseshift(dst -> frames[i], delta_phase[i]);
+    accum += (double)f0[i];
+    double theta = accum * factor;
+    theta -= round(theta / (2.0 * M_PI)) * 2.0 * M_PI;
+    llsm_frame_phaseshift(dst -> frames[i], (FP_TYPE)theta);
   }
-  free(delta_phase);
   free(f0);
 }
