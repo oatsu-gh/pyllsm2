@@ -274,6 +274,7 @@ static llsm_container* llsm_coder_decode(llsm_coder* c_, FP_TYPE* src,
     free(ampl);
     free(lfmagnresp);
     free(vtphse);
+    free(vsphse); /* pyllsm2 fix: https://github.com/Sleepwalking/libllsm2/issues/12 */
   }
 
   free(mel_psd);
