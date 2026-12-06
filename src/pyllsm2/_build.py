@@ -1,3 +1,4 @@
+import os
 import platform
 from pathlib import Path
 
@@ -364,9 +365,17 @@ libraries = []
 if platform.system() != 'Windows':
     libraries.append('m')
 
+# Fast math keeps NaN/Inf semantics (isnan guards in ciglet must survive).
+# PYLLSM2_STRICT_MATH=1 disables it for comparison and debugging.
+_strict_math = os.environ.get('PYLLSM2_STRICT_MATH') == '1'
 extra_compile_args = []
-if platform.system() != 'Windows':
+if platform.system() == 'Windows':
+    if not _strict_math:
+        extra_compile_args.append('/fp:fast')
+else:
     extra_compile_args.append('-std=c99')
+    if not _strict_math:
+        extra_compile_args += ['-O3', '-ffast-math', '-fno-finite-math-only']
 
 ffibuilder.set_source(
     'pyllsm2._pyllsm2_cffi',
