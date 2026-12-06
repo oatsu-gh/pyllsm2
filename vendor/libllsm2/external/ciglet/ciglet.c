@@ -1377,6 +1377,7 @@ FP_TYPE* cig_spec2env(FP_TYPE* S, int nfft, FP_TYPE f0, int nhar, FP_TYPE* Cout)
   for(int i = 0; i < kf0 / 2; i ++) V[i] = V[kf0 - i];
   FP_TYPE* smoothed = moving_avg(V, nfft / 2 + 1, smoothord);
   int top = floor(f0 * (nhar - 2) * nfft);
+  if(top < 1) top = 1; /* pyllsm2 fix: https://github.com/Sleepwalking/ciglet/issues/4 */
   for(int i = top; i < nfft / 2 + 1; i ++)
     smoothed[i] = smoothed[i - 1];
 

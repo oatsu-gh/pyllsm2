@@ -4,7 +4,9 @@ This project vendors source code from third-party projects.
 
 ## ciglet
 
-- Upstream: https://github.com/Sleepwalking/ciglet
+- Upstream: https://github.com/Dreamtonics/ciglet (commit 3cea4ef), with the fix for
+  https://github.com/Sleepwalking/ciglet/issues/4 (see `vendor/PATCHES.md`)
+- Original: https://github.com/Sleepwalking/ciglet
 - Location in this repo: `vendor/libllsm2/external/ciglet`
 - License: BSD 3-Clause
 
