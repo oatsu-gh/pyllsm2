@@ -147,3 +147,26 @@ def test_fast_math_keeps_subnormals() -> None:
     tiny = np.array([1e-38], np.float32) * np.float32(1e-3)
     assert tiny[0] > 0
     assert np.float64(1e-308) * 1e-5 > 0
+
+
+@pytest.mark.parametrize(('fs', 'nhop'), [(24000, 120), (22050, 56), (48000, 52)])
+def test_layer1_synthesis_frames_are_not_shifted(fs: int, nhop: int) -> None:
+    """Layer-1 synthesis places frames at round(i * thop * fs), like the layer-0 path.
+
+    float32(nhop / fs) * fs falls just below nhop for these settings, so truncation
+    shifted every frame one sample early.
+    """
+    k = 30
+    f0 = np.zeros(220, np.float32)
+    f0[10:210] = 200 + 20 * np.sin(np.arange(200) / 15)
+    nhar = np.where(f0 > 0, k, 0).astype(np.int32)
+    ampl = np.zeros((f0.size, k), np.float32)
+    ampl[f0 > 0] = 0.1 / np.arange(1, k + 1)
+    opt = m.AnalysisOptions()
+    opt.thop = nhop / fs
+    l0 = m.Layer0Features.from_arrays(f0, ampl, np.zeros_like(ampl), nhar=nhar, fs=fs, options=opt)
+    l1 = l0.to_layer1(1024)
+    y1 = np.asarray(m.synthesize(m.SynthesisOptions(fs), l1).y_sin, np.float64)
+    y0 = np.asarray(m.synthesize(m.SynthesisOptions(fs), l1.to_layer0()).y_sin, np.float64)
+    err = {lag: np.sum((np.roll(y1, lag) - y0) ** 2) for lag in (-1, 0, 1)}
+    assert err[0] < min(err[-1], err[1])

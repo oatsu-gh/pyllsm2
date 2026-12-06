@@ -170,7 +170,9 @@ static FP_TYPE* llsm_synthesize_harmonics(llsm_soptions* options,
 
   for(int i = 0; i < nfrm; i ++) {
     if(f0[i] == 0) continue; // skip unvoiced frames
-    int baseidx = i * thop * fs;
+    /* pyllsm2 fix: round, not truncate; i * thop * fs can fall just below an
+     * integer in float, placing the frame one sample early (cf. line 128). */
+    int baseidx = round(i * thop * fs);
     llsm_container* src_frame = chunk -> frames[i];
     FP_TYPE* vsphse = llsm_container_get(src_frame, LLSM_FRAME_VSPHSE);
     FP_TYPE* vtmagn = llsm_container_get(src_frame, LLSM_FRAME_VTMAGN);

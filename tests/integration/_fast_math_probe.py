@@ -24,7 +24,7 @@ def _signal(fs: int, seconds: float) -> tuple[np.ndarray, np.ndarray, float]:
 
 
 def run() -> dict[str, np.ndarray]:
-    """Analyze, convert to layer 1 and synthesize (harmonic part, layer-0 path)."""
+    """Analyze, convert to layer 1 and synthesize (harmonic part, layer-0 and layer-1 paths)."""
     fs = 24000
     x, f0, thop = _signal(fs, 2.0)
     opt = m.AnalysisOptions()
@@ -37,6 +37,7 @@ def run() -> dict[str, np.ndarray]:
     out['rd'] = np.array(l1.rd)
     out['vtmagn'] = np.array(l1.vtmagn)
     out['y_resynth'] = np.array(m.synthesize(m.SynthesisOptions(fs), l1.to_layer0()).y_sin)
+    out['y_l1'] = np.array(m.synthesize(m.SynthesisOptions(fs), l1).y_sin)
     return out
 
 

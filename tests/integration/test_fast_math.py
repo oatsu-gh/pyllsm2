@@ -39,11 +39,7 @@ def _snr(ref: np.ndarray, y: np.ndarray) -> float:
 
 
 def test_fast_math_matches_strict(tmp_path: Path) -> None:
-    """Analysis features and layer-0 synthesis agree between strict and fast builds.
-
-    The layer-1 synthesis path is not compared: layer0.c truncates ``i * thop * fs``
-    to a sample index, so the two builds can place frames one sample apart.
-    """
+    """Analysis features and layer-0 / layer-1 synthesis agree between strict and fast builds."""
     _build_strict(tmp_path)
     out = tmp_path / 'strict.npz'
     env = {**os.environ, 'PYTHONPATH': str(tmp_path)}
@@ -59,3 +55,4 @@ def test_fast_math_matches_strict(tmp_path: Path) -> None:
     assert np.median(np.abs(fast['vtmagn'] - strict['vtmagn'])) < 0.01
     assert _snr(strict['y_sin'], fast['y_sin']) > 50
     assert _snr(strict['y_resynth'], fast['y_resynth']) > 50
+    assert _snr(strict['y_l1'], fast['y_l1']) > 50  # 18.6 dB before the baseidx rounding fix
